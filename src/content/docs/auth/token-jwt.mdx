@@ -1,0 +1,141 @@
+---
+title: Token dan JWT
+description: Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Aplikasi mobile toko nggak memakai cookie. Setelah login, server mengirim string panjang berisi tiga potongan yang dipisah titik, dan aplikasi menyertakannya di header `Authorization` pada setiap request. String itu JSON Web Token, atau JWT.
+
+## Tiga potongan yang bisa dibaca siapa saja
+
+JWT paling cepat dipahami dengan membuatnya sendiri. Simpan dua fungsi berikut di `jwt.mjs`. Rahasianya sengaja ditulis di kode supaya hasilnya selalu sama; di aplikasi sungguhan, rahasia ini berupa minimal 32 byte acak yang dibaca dari environment.
+
+```js title="jwt.mjs"
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+const RAHASIA = 'demo-saja-jangan-dipakai-di-produksi';
+
+const b64url = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+const tandaTangan = (data) => createHmac('sha256', RAHASIA).update(data).digest('base64url');
+
+export function buatToken(payload) {
+  const data = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url(payload)}`;
+  return `${data}.${tandaTangan(data)}`;
+}
+
+export function verifikasi(token, sekarang = Math.floor(Date.now() / 1000)) {
+  const [header, payload, tanda] = token.split('.');
+  if (tanda === undefined) throw new Error('format salah');
+  const { alg } = JSON.parse(Buffer.from(header, 'base64url'));
+  if (alg !== 'HS256') throw new Error(`alg ${alg} ditolak`); // server yang memilih algoritma
+  const harusnya = Buffer.from(tandaTangan(`${header}.${payload}`));
+  const diterima = Buffer.from(tanda);
+  if (diterima.length !== harusnya.length || !timingSafeEqual(diterima, harusnya)) {
+    throw new Error('tanda tangan salah');
+  }
+  const isi = JSON.parse(Buffer.from(payload, 'base64url'));
+  if (typeof isi.exp !== 'number' || sekarang >= isi.exp) throw new Error('token kedaluwarsa');
+  return isi;
+}
+```
+
+Program berikut membuat token untuk Rani dengan waktu yang dipatok, lalu membaca isinya tanpa memakai rahasia sama sekali:
+
+```js
+import { buatToken } from './jwt.mjs';
+
+const token = buatToken({ sub: 'rani', role: 'pelanggan', iat: 1767578400, exp: 1767582000 });
+const [header, payload, tanda] = token.split('.');
+console.log(header);
+console.log(payload);
+console.log(tanda);
+
+console.log(Buffer.from(header, 'base64url').toString());
+console.log(Buffer.from(payload, 'base64url').toString());
+```
+
+```text
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+eyJzdWIiOiJyYW5pIiwicm9sZSI6InBlbGFuZ2dhbiIsImlhdCI6MTc2NzU3ODQwMCwiZXhwIjoxNzY3NTgyMDAwfQ
+_x0F3GqpMSyF4_TJd5UZHiz9KcN0z7LH7ctBT7aUfRk
+{"alg":"HS256","typ":"JWT"}
+{"sub":"rani","role":"pelanggan","iat":1767578400,"exp":1767582000}
+```
+
+Dua potongan pertama cuma JSON yang di-encode dengan base64url, jadi siapa pun yang memegang token bisa membacanya, termasuk extension browser atau log yang ikut mencatat header. JWT jenis ini nggak dienkripsi, jadi jangan taruh alamat, nomor telepon, atau data rahasia lain di payload. Potongan ketiga berisi HMAC-SHA256 dari dua potongan pertama. Hanya pemegang rahasia yang bisa membuatnya, dan di situlah letak keamanan JWT. Angka `iat` dan `exp` berupa detik sejak 1 Januari 1970: token ini dibuat 5 Januari 2026 pukul 09.00 WIB dan berlaku satu jam.
+
+## Payload yang diubah
+
+Rani bisa saja mengganti `"role":"pelanggan"` jadi `"role":"admin"`, meng-encode ulang payload-nya, dan memasang tanda tangan lama. Atau dia mengganti header jadi `alg: none` dan membuang tanda tangannya.
+
+```js
+import { buatToken, verifikasi } from './jwt.mjs';
+
+const b64url = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+const isiAdmin = b64url({ sub: 'rani', role: 'admin', iat: 1767578400, exp: 1767582000 });
+const SEKARANG = 1767579000; // sepuluh menit setelah token dibuat
+
+const asli = buatToken({ sub: 'rani', role: 'pelanggan', iat: 1767578400, exp: 1767582000 });
+const [header, , tanda] = asli.split('.');
+
+const percobaan = [
+  ['token asli', asli, SEKARANG],
+  ['role diganti admin', `${header}.${isiAdmin}.${tanda}`, SEKARANG],
+  ['alg diganti none', `${b64url({ alg: 'none', typ: 'JWT' })}.${isiAdmin}.`, SEKARANG],
+  ['token asli, dua jam kemudian', asli, SEKARANG + 7200],
+];
+
+for (const [nama, token, waktu] of percobaan) {
+  try {
+    console.log(`${nama}: diterima sebagai ${verifikasi(token, waktu).role}`);
+  } catch (e) {
+    console.log(`${nama}: ditolak (${e.message})`);
+  }
+}
+```
+
+```text
+token asli: diterima sebagai pelanggan
+role diganti admin: ditolak (tanda tangan salah)
+alg diganti none: ditolak (alg none ditolak)
+token asli, dua jam kemudian: ditolak (token kedaluwarsa)
+```
+
+Satu karakter yang berubah di payload sudah cukup membuat HMAC-nya beda total, dan Rani nggak bisa menghitung HMAC baru tanpa rahasia server.
+
+## Jebakan yang sering muncul
+
+Kode di atas sengaja melakukan beberapa hal yang sering terlewat:
+
+- Algoritmanya dipatok di server. Dulu beberapa library JWT menerima token tanpa tanda tangan selama header-nya menulis `alg: none`. Ada juga serangan algorithm confusion: server yang memakai RS256 dibujuk memakai HS256, dan public key-nya, yang memang bisa didapat siapa saja, dipakai sebagai rahasia HMAC.
+- Tanda tangan selalu diverifikasi. Banyak library punya fungsi `decode` yang cuma membaca payload tanpa memeriksa apa pun, dan fungsi itu sering dipakai karena salah paham.
+- `exp` wajib ada dan dicek. Token tanpa `exp` berlaku selamanya.
+
+Satu kelemahan bawaan JWT nggak bisa diatasi dengan kode verifikasi: token yang sudah keluar tetap sah sampai `exp`, bahkan setelah user logout atau mengganti password. Karena itu umur token biasanya dibuat pendek, misalnya 15 menit, lalu diperpanjang lewat refresh token yang dicatat di server dan bisa dicabut. Untuk aplikasi web biasa, session di server dari bab [Session dan Cookie](../../auth/session-cookie/) sering kali lebih sederhana.
+
+## Di proyek sungguhan
+
+Contoh buatan tangan tadi cuma untuk memahami cara kerjanya. Di proyek sungguhan, pakai library yang dirawat aktif, misalnya `jose`, dan sebutkan algoritma yang boleh secara eksplisit:
+
+```js title="dengan jose"
+import { jwtVerify } from 'jose';
+
+const kunci = new TextEncoder().encode(process.env.JWT_SECRET);
+const { payload } = await jwtVerify(token, kunci, { algorithms: ['HS256'] });
+```
+
+`jwtVerify` menolak token yang algoritmanya di luar daftar `algorithms`, tanda tangannya salah, atau `exp`-nya sudah lewat.
+
+<Aside type="caution">
+Token di `localStorage` bisa dibaca script apa pun yang berjalan di halaman, termasuk script yang masuk lewat celah [XSS](../../web/xss/). Kalau token harus disimpan di browser, cookie `HttpOnly` lebih sulit dicuri, dengan konsekuensi kamu perlu memikirkan [CSRF](../../web/csrf/).
+</Aside>
+
+## Ringkasan
+
+- JWT terdiri dari header, payload, dan tanda tangan dalam base64url. Isinya bisa dibaca siapa saja, jadi jangan simpan data rahasia di sana.
+- Keamanannya bergantung pada tanda tangan: payload yang diubah atau `alg: none` harus ditolak.
+- Patok algoritma di server, verifikasi tanda tangan sebelum memakai isinya, dan selalu cek `exp`.
+- Token sulit dicabut sebelum kedaluwarsa, jadi buat umurnya pendek dan pakai library terawat seperti `jose`.

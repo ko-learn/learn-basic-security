@@ -1,0 +1,211 @@
+---
+title: CSRF
+description: Bagaimana situs lain bisa menyuruh browser pengguna mengubah data di tokomu, dan cara menahannya dengan SameSite, token CSRF, dan pengecekan Origin.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Rani sedang login di toko. Di tab lain, ia membuka halaman promo dari link kiriman orang tak dikenal, dan beberapa detik kemudian email akunnya sudah berganti tanpa ia mengisi apa pun.
+
+## Cookie ikut terkirim dengan sendirinya
+
+Browser menempelkan cookie ke request menuju situs pemilik cookie itu, dan tanpa aturan tambahan, nggak peduli halaman mana yang memicu request-nya. Kalau server cuma memeriksa cookie, form yang dikirim dari situs lain terlihat sama persis dengan form milik toko sendiri, dan cross-site request forgery (CSRF) memanfaatkan persis hal itu.
+
+Server toko berikut rentan. Supaya pendek, login cukup dengan username, dan session disimpan di `Map`.
+
+```js title="server.js"
+import http from 'node:http';
+import { randomBytes } from 'node:crypto';
+
+const email = new Map([['rani', 'rani@contoh.test'], ['budi', 'budi@contoh.test']]);
+const sesi = new Map();
+
+async function bacaForm(req) {
+  req.setEncoding('utf8');
+  let body = '';
+  for await (const potongan of req) body += potongan;
+  return new URLSearchParams(body);
+}
+
+function ambilSesi(req) {
+  const cocok = /(?:^|;\s*)sesi=([0-9a-f]{32})/.exec(req.headers.cookie ?? '');
+  return cocok ? sesi.get(cocok[1]) : undefined;
+}
+
+http.createServer(async (req, res) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  const form = await bacaForm(req);
+
+  if (req.method === 'POST' && req.url === '/login') {
+    const user = form.get('username'); // demo: tanpa password
+    if (!email.has(user)) {
+      res.statusCode = 401;
+      return res.end('user tidak dikenal\n');
+    }
+    const id = randomBytes(16).toString('hex');
+    sesi.set(id, { user });
+    res.setHeader('Set-Cookie', `sesi=${id}; HttpOnly; Path=/`);
+    return res.end(`login sebagai ${user}\n`);
+  }
+
+  const s = ambilSesi(req);
+  if (!s) {
+    res.statusCode = 401;
+    return res.end('belum login\n');
+  }
+  if (req.method === 'POST' && req.url === '/ubah-email') {
+    email.set(s.user, form.get('email'));
+    return res.end(`email ${s.user} sekarang ${email.get(s.user)}\n`);
+  }
+  res.statusCode = 404;
+  res.end('tidak ada\n');
+}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+```
+
+```text
+toko siap di http://127.0.0.1:4000
+```
+
+```bash
+curl -c jar.txt -d 'username=rani' http://127.0.0.1:4000/login
+curl -b jar.txt -d 'email=penyerang@contoh.test' http://127.0.0.1:4000/ubah-email
+```
+
+```text
+login sebagai rani
+email rani sekarang penyerang@contoh.test
+```
+
+Opsi `-c jar.txt` menyimpan cookie dari response login, dan `-b jar.txt` mengirimnya kembali. Request kedua cuma membawa cookie dan satu field, sama dengan request yang dikirim browser Rani kalau halaman promo berisi form tersembunyi ini:
+
+```html title="halaman promo"
+<form action="http://127.0.0.1:4000/ubah-email" method="POST">
+  <input type="hidden" name="email" value="penyerang@contoh.test">
+</form>
+<script>document.forms[0].submit();</script>
+```
+
+Apakah browser benar-benar menyertakan cookie di request lintas situs seperti itu bergantung pada atribut `SameSite` dan browsernya. Cookie toko ini belum punya atribut itu.
+
+## SameSite di cookie
+
+Dengan `SameSite=Lax`, browser nggak mengirim cookie di request yang datang dari situs lain, kecuali saat pengguna berpindah halaman lewat link biasa. `SameSite=Strict` lebih ketat lagi: cookie sama sekali nggak dikirim dari situs lain, jadi pengguna yang datang lewat link dari situs lain tampak belum login di halaman pertamanya. Cookie tanpa atribut ini diperlakukan berbeda oleh tiap browser. Chrome dan browser turunan Chromium memperlakukannya kurang lebih seperti `Lax`, dengan beberapa pengecualian, tapi Firefox dan Safari masih bisa mengirimnya di request lintas situs. Jadi tulis atributnya secara eksplisit, bersama flag cookie lain yang dibahas di bab [Session dan Cookie](../../auth/session-cookie/).
+
+## Token CSRF dan header Origin
+
+SameSite melindungi dari sisi browser, dan server tetap perlu pengecekan sendiri. Versi berikut menyimpan token acak di session dan menyisipkannya sebagai field tersembunyi di form `/akun`. Halaman promo bisa menyuruh browser mengirim request ke toko, tapi same-origin policy melarangnya membaca response dari toko, jadi ia nggak pernah tahu token itu. Server juga menolak header `Origin` yang asing, yang dikirim browser di setiap request POST.
+
+```js title="server.js"
+import http from 'node:http';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+
+const ORIGIN_TOKO = 'http://127.0.0.1:4000';
+const email = new Map([['rani', 'rani@contoh.test'], ['budi', 'budi@contoh.test']]);
+const sesi = new Map();
+
+async function bacaForm(req) {
+  req.setEncoding('utf8');
+  let body = '';
+  for await (const potongan of req) body += potongan;
+  return new URLSearchParams(body);
+}
+
+function ambilSesi(req) {
+  const cocok = /(?:^|;\s*)sesi=([0-9a-f]{32})/.exec(req.headers.cookie ?? '');
+  return cocok ? sesi.get(cocok[1]) : undefined;
+}
+
+function tokenCocok(dikirim, disimpan) {
+  const a = Buffer.from(dikirim ?? '');
+  const b = Buffer.from(disimpan);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function balas(res, status, teks) {
+  res.statusCode = status;
+  res.end(teks + '\n');
+}
+
+http.createServer(async (req, res) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  const form = await bacaForm(req);
+
+  if (req.method === 'POST' && req.url === '/login') {
+    const user = form.get('username'); // demo: tanpa password
+    if (!email.has(user)) return balas(res, 401, 'user tidak dikenal');
+    const id = randomBytes(16).toString('hex');
+    sesi.set(id, { user, csrf: randomBytes(32).toString('hex') });
+    res.setHeader('Set-Cookie', `sesi=${id}; HttpOnly; SameSite=Lax; Path=/`);
+    return balas(res, 200, `login sebagai ${user}`);
+  }
+
+  const s = ambilSesi(req);
+  if (!s) return balas(res, 401, 'belum login');
+
+  if (req.method === 'GET' && req.url === '/akun') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return balas(res, 200, `<form method="POST" action="/ubah-email">
+  <input type="hidden" name="csrf" value="${s.csrf}">
+  <input name="email"> <button>Simpan</button>
+</form>`);
+  }
+
+  if (req.method === 'POST' && req.url === '/ubah-email') {
+    const origin = req.headers.origin;
+    if (origin && origin !== ORIGIN_TOKO) return balas(res, 403, `origin ${origin} ditolak`);
+    if (!tokenCocok(form.get('csrf'), s.csrf)) return balas(res, 403, 'token CSRF salah');
+    email.set(s.user, form.get('email'));
+    return balas(res, 200, `email ${s.user} sekarang ${email.get(s.user)}`);
+  }
+
+  balas(res, 404, 'tidak ada');
+}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+```
+
+```text
+toko siap di http://127.0.0.1:4000
+```
+
+Perintah pertama login lagi dan menampilkan header `Set-Cookie`, dengan id session yang acak disamarkan oleh `sed`. Dua request berikutnya meniru halaman promo: yang satu tanpa token, yang lain membawa `Origin` asing.
+
+```bash
+curl -i -c jar.txt -d 'username=rani' http://127.0.0.1:4000/login | grep -i '^set-cookie' | sed 's/sesi=[0-9a-f]*/sesi=.../'
+curl -b jar.txt -d 'email=penyerang@contoh.test' http://127.0.0.1:4000/ubah-email
+curl -b jar.txt -H 'Origin: http://promo.contoh.test' -d 'email=penyerang@contoh.test' http://127.0.0.1:4000/ubah-email
+```
+
+```text
+Set-Cookie: sesi=...; HttpOnly; SameSite=Lax; Path=/
+token CSRF salah
+origin http://promo.contoh.test ditolak
+```
+
+Form asli di `/akun` membawa token itu. Perintah berikut mengambil token dari halaman itu lalu mengirimnya bersama email baru, seperti yang terjadi saat Rani menekan tombol Simpan.
+
+```bash
+TOKEN=$(curl -b jar.txt http://127.0.0.1:4000/akun | sed -n 's/.*name="csrf" value="\([0-9a-f]*\)".*/\1/p')
+curl -b jar.txt -H 'Origin: http://127.0.0.1:4000' -d "csrf=$TOKEN" -d 'email=rani.baru@contoh.test' http://127.0.0.1:4000/ubah-email
+```
+
+```text
+email rani sekarang rani.baru@contoh.test
+```
+
+Token disimpan di session Rani, jadi token milik session lain nggak berlaku untuknya.
+
+## GET nggak boleh mengubah data
+
+`SameSite=Lax` tetap mengirim cookie saat pengguna mengklik link dari situs lain, karena itu navigasi GET. Endpoint seperti `GET /hapus-akun` bisa dipicu dengan satu link saja, dan token di form nggak ikut melindunginya. Semua perubahan data harus lewat POST, PUT, PATCH, atau DELETE yang dicek tokennya.
+
+<Aside type="note">
+Banyak framework web sudah punya middleware CSRF. Kalau kamu memakainya, pastikan middleware itu aktif di semua route yang mengubah data, termasuk route API yang memakai cookie session.
+</Aside>
+
+## Ringkasan
+
+- CSRF memanfaatkan cookie yang ikut terkirim otomatis, sehingga situs lain bisa menyuruh browser korban mengubah data di situsmu.
+- Tulis `SameSite=Lax` atau `Strict` secara eksplisit, karena perlakuan browser terhadap cookie tanpa atribut itu berbeda-beda.
+- Token CSRF yang terikat ke session jadi pertahanan utama, ditambah penolakan `Origin` yang asing.
+- Request GET nggak boleh mengubah data, karena Lax masih mengirim cookie saat pengguna mengklik link.

@@ -1,0 +1,163 @@
+---
+title: Session dan Cookie
+description: Membuat session id yang acak, memasang flag cookie yang tepat, mengganti id setelah login, dan mematikan sesi saat logout.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+HTTP nggak punya ingatan. Setelah Rani berhasil login, request berikutnya datang tanpa keterangan apa pun tentang siapa pengirimnya, jadi toko perlu menitipkan sesuatu di browser Rani yang dikirim balik di setiap request: sebuah cookie berisi session id.
+
+## Id yang nggak bisa ditebak
+
+Session id berfungsi seperti kunci rumah. Siapa pun yang memegangnya dianggap pemilik akun, jadi id itu harus mustahil ditebak. Bandingkan dua cara membuatnya:
+
+```js
+import { randomBytes } from 'node:crypto';
+
+let nomor = 1000;
+const idBerurutan = () => `sesi-${++nomor}`;
+const idAcak = () => randomBytes(32).toString('base64url');
+
+console.log(idBerurutan(), idBerurutan(), idBerurutan());
+const id = idAcak();
+console.log('panjang id acak:', id.length, 'karakter dari', 32 * 8, 'bit');
+console.log('cuma huruf, angka, - dan _?', /^[\w-]+$/.test(id));
+```
+
+```text
+sesi-1001 sesi-1002 sesi-1003
+panjang id acak: 43 karakter dari 256 bit
+cuma huruf, angka, - dan _? true
+```
+
+Kalau Rani mendapat `sesi-1002`, dia bisa langsung mencoba `sesi-1001` dan `sesi-1003`. Id dari `randomBytes(32)` punya 256 bit acak. Panduan OWASP meminta entropi minimal 64 bit, dan banyak framework memakai 128 bit atau lebih, jadi 256 bit sudah sangat longgar. Id itu cuma penunjuk. Data sesinya (siapa user-nya, kapan habis) tetap disimpan di server.
+
+## Flag pada cookie
+
+Server di bawah membuat sesi saat login, menyimpannya di sebuah `Map`, lalu mengirim id-nya lewat header `Set-Cookie`:
+
+```js title="server.js"
+import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
+
+const UMUR_DETIK = 30 * 60;
+const sesi = new Map(); // id -> { user, habis }
+
+// demo: password polos supaya contoh pendek; aplikasi sungguhan menyimpan hash
+const akun = new Map([['rani', 'kopi-susu-gula-aren'], ['budi', 'teh-tarik-tanpa-gula']]);
+
+function bacaCookie(req) {
+  const hasil = {};
+  for (const bagian of (req.headers.cookie ?? '').split(';')) {
+    const [nama, ...isi] = bagian.trim().split('=');
+    if (nama) hasil[nama] = isi.join('=');
+  }
+  return hasil;
+}
+
+function bacaForm(req) {
+  return new Promise((selesai) => {
+    let teks = '';
+    req.on('data', (potongan) => (teks += potongan));
+    req.on('end', () => selesai(new URLSearchParams(teks)));
+  });
+}
+
+createServer(async (req, res) => {
+  const idLama = bacaCookie(req).sid;
+
+  if (req.method === 'POST' && req.url === '/login') {
+    const form = await bacaForm(req);
+    const user = form.get('user');
+    if (!akun.has(user) || akun.get(user) !== form.get('password')) {
+      res.statusCode = 401;
+      return res.end('login gagal\n');
+    }
+    sesi.delete(idLama); // id yang dibawa dari sebelum login nggak dipakai lagi
+    const id = randomBytes(32).toString('base64url');
+    sesi.set(id, { user, habis: Date.now() + UMUR_DETIK * 1000 });
+    res.setHeader('Set-Cookie', `sid=${id}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${UMUR_DETIK}`);
+    return res.end(`halo, ${user}\n`);
+  }
+
+  const data = sesi.get(idLama);
+  if (!data || data.habis < Date.now()) {
+    sesi.delete(idLama);
+    res.statusCode = 401;
+    return res.end('belum login\n');
+  }
+
+  if (req.method === 'POST' && req.url === '/logout') {
+    sesi.delete(idLama);
+    res.setHeader('Set-Cookie', 'sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0');
+    return res.end('sampai jumpa\n');
+  }
+
+  res.end(`akun ${data.user}, sesi masih berlaku\n`);
+}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+```
+
+```text
+toko siap di http://127.0.0.1:4000
+```
+
+Id-nya acak, jadi perintah berikut menggantinya dengan `<acak>` sebelum ditampilkan:
+
+```bash
+curl -si -d 'user=rani&password=kopi-susu-gula-aren' http://127.0.0.1:4000/login \
+  | grep -i '^set-cookie' | sed -E 's/sid=[^;]+/sid=<acak>/'
+```
+
+```text
+Set-Cookie: sid=<acak>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=1800
+```
+
+Tiap atribut menutup satu jalan masuk. Dengan `HttpOnly`, JavaScript di halaman nggak bisa membaca cookie ini lewat `document.cookie`, jadi celah [XSS](../../web/xss/) nggak langsung berujung pada pencurian sesi. Cookie bertanda `Secure` cuma dikirim lewat HTTPS. Untuk request lintas situs, misalnya form POST dari situs lain seperti di bab [CSRF](../../web/csrf/), `SameSite=Lax` menahan cookie-nya, tapi cookie tetap terkirim saat user mengklik link biasa ke tokomu. Setelah 1800 detik, browser membuang cookie ini karena `Max-Age`. Server tetap mencatat `habis` sendiri, sebab orang yang sudah menyalin id-nya bisa terus mengirimnya meski browser sudah lupa.
+
+## Ganti id setelah login
+
+Misalkan penyerang berhasil menanam cookie `sid=dipasang-penyerang` di browser Rani sebelum Rani login, misalnya lewat subdomain lain yang dia kuasai. Kalau server tetap memakai id itu setelah login, penyerang yang tahu id-nya ikut masuk sebagai Rani. Namanya session fixation, dan obatnya sederhana: buat id baru setiap kali login berhasil.
+
+```bash
+curl -s -b 'sid=dipasang-penyerang' -d 'user=rani&password=kopi-susu-gula-aren' http://127.0.0.1:4000/login
+curl -s -b 'sid=dipasang-penyerang' http://127.0.0.1:4000/akun
+```
+
+```text
+halo, rani
+belum login
+```
+
+Login-nya berhasil, tapi id tanaman itu tetap nggak berarti apa-apa bagi server. Kalau mau menambah pengaman, beri cookie nama berawalan `__Host-`, misalnya `__Host-sid`. Browser cuma menerima cookie seperti itu kalau ada `Secure` dan `Path=/` tanpa atribut `Domain`, sehingga subdomain lain nggak bisa menimpanya.
+
+## Logout harus terjadi di server
+
+Menghapus cookie di browser saja belum cukup, karena salinan id yang sempat dicuri masih hidup. Server di atas menghapus sesi dari `Map` saat logout:
+
+```bash
+SID=$(curl -si -d 'user=rani&password=kopi-susu-gula-aren' http://127.0.0.1:4000/login | grep -io 'sid=[^;]*' | cut -d= -f2)
+curl -s -b "sid=$SID" http://127.0.0.1:4000/akun
+curl -s -b "sid=$SID" -X POST http://127.0.0.1:4000/logout
+curl -s -b "sid=$SID" http://127.0.0.1:4000/akun
+```
+
+```text
+akun rani, sesi masih berlaku
+sampai jumpa
+belum login
+```
+
+Request terakhir memakai id yang sama persis, tapi server sudah melupakannya. Lakukan hal serupa saat password diganti: hapus semua sesi milik user itu, supaya orang yang sempat masuk dengan password lama ikut terlempar keluar.
+
+<Aside type="caution">
+Pemilik browser bisa mengubah isi cookie sesukanya. Kalau server membaca `role=admin` atau `harga=15000` dari cookie biasa, siapa pun bisa jadi admin atau menentukan harga sendiri lewat DevTools. Simpan data seperti itu di sesi di server, dan kirim id-nya saja ke browser.
+</Aside>
+
+## Ringkasan
+
+- Session id dibuat dari `randomBytes`, lazimnya 128 bit atau lebih, sementara data sesinya tinggal di server.
+- Cookie sesi diberi `HttpOnly`, `Secure`, `SameSite`, dan umur terbatas, dan server tetap mengecek kedaluwarsanya sendiri.
+- Login yang berhasil selalu menghasilkan id baru, sehingga id yang ditanam penyerang nggak pernah aktif.
+- Logout dan ganti password mematikan sesi di server. Role, harga, dan data penting lain nggak boleh ikut di cookie.

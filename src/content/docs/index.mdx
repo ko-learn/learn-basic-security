@@ -1,0 +1,45 @@
+---
+title: Learn Basic Security
+description: "Materi keamanan dasar aplikasi web dalam bahasa Indonesia: celah yang paling sering muncul, cara menutupnya, dan kebiasaan aman saat bekerja dengan AI agent."
+template: splash
+hero:
+  tagline: Belajar keamanan aplikasi web lewat celah yang paling sering muncul. Tiap celah ditunjukkan dengan contoh kecil, lalu diperbaiki.
+  actions:
+    - text: Mulai belajar
+      link: mulai/pola-pikir/
+      icon: right-arrow
+    - text: Langsung ke SQL Injection
+      link: web/sql-injection/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Isi materi
+
+<CardGrid>
+	<Card title="Mulai" icon="rocket">
+		Cara berpikir seperti penyerang tanpa jadi penyerang, menyiapkan lab latihan, dan batasan etis yang harus kamu pegang.
+	</Card>
+	<Card title="Celah Web" icon="warning">
+		Validasi input, SQL injection, XSS, CSRF, path traversal, dan SSRF.
+	</Card>
+	<Card title="Autentikasi" icon="approve-check">
+		Menyimpan password, session dan cookie, otorisasi, dan token seperti JWT.
+	</Card>
+	<Card title="Rahasia dan Kriptografi" icon="setting">
+		Menyimpan secret di luar kode, langkah pertama saat secret bocor, serta hashing, HMAC, dan enkripsi dengan node:crypto.
+	</Card>
+	<Card title="Infrastruktur" icon="laptop">
+		Dependency dan supply chain, HTTPS dan header keamanan, logging, serta rate limit.
+	</Card>
+	<Card title="Keamanan AI" icon="comment">
+		Prompt injection dan cara membatasi apa saja yang boleh dilakukan AI agent di komputermu.
+	</Card>
+</CardGrid>
+
+## Cara pakai situs ini
+
+Tiap bab biasanya memperlihatkan kode yang punya celah, cara celah itu disalahgunakan, lalu versi yang sudah diperbaiki. Semua contoh berjalan di komputermu sendiri, di folder latihan. Teknik di sini cuma boleh kamu coba pada sistem milikmu atau sistem yang pemiliknya sudah memberi izin tertulis.
+
+<LinkCard title="Bab 1: Pola Pikir Keamanan" href="mulai/pola-pikir/" description="Kenapa celah keamanan muncul, cara menilai risiko, dan prinsip yang dipakai di seluruh materi." />

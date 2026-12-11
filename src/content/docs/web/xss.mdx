@@ -1,0 +1,151 @@
+---
+title: XSS
+description: Cross-site scripting lewat kolom pencarian, cara meng-escape output sesuai konteks, dan lapis tambahan berupa CSP serta cookie HttpOnly.
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Halaman pencarian toko menampilkan ulang kata yang kamu ketik, misalnya "Hasil pencarian untuk: headset". Kalau kata itu ditempel ke HTML apa adanya, siapa pun bisa menyisipkan tag `<script>` lewat cross-site scripting (XSS), dan browser menjalankannya sebagai bagian dari halaman toko.
+
+## Pencarian yang memantulkan input
+
+```js title="server.js"
+import http from 'node:http';
+
+http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://127.0.0.1');
+  const kata = url.searchParams.get('q') ?? '';
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.end(`<p>Hasil pencarian untuk: ${kata}</p>\n`);
+}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+```
+
+```text
+toko siap di http://127.0.0.1:4000
+```
+
+Opsi `--get --data-urlencode` membuat curl meng-encode karakter khusus lalu menaruhnya di query string.
+
+```bash
+curl 'http://127.0.0.1:4000/cari?q=headset'
+curl --get --data-urlencode "q=<script>alert('halo')</script>" http://127.0.0.1:4000/cari
+```
+
+```text
+<p>Hasil pencarian untuk: headset</p>
+<p>Hasil pencarian untuk: <script>alert('halo')</script></p>
+```
+
+Tag `<script>` itu sampai ke HTML dalam keadaan utuh. Kalau URL kedua dibuka di browser, script-nya berjalan di origin toko dengan akses yang sama seperti JavaScript milik toko sendiri: membaca isi halaman, mengirim request atas nama pengguna, atau membaca cookie yang nggak diberi `HttpOnly`. Penyerang cukup membuat korban mengklik link berisi payload, misalnya lewat chat.
+
+Jenis ini disebut reflected XSS, karena input langsung dipantulkan di response. Stored XSS lebih berbahaya: payload tersimpan di database, misalnya di ulasan produk, lalu tampil ke setiap pengunjung, termasuk admin. Ada juga DOM-based XSS, saat JavaScript di halaman sendiri memasukkan data dari URL seperti `location.hash` ke `innerHTML` tanpa lewat server.
+
+## Escape sebelum masuk HTML
+
+Setiap data yang masuk ke HTML harus di-escape, supaya karakter khusus berubah jadi entity dan tampil sebagai teks biasa. Ada lima karakter yang diganti, dan `&` harus paling awal. Kalau belakangan, `&` di dalam `&lt;` hasil penggantian sebelumnya ikut diganti lagi.
+
+```js title="server.js"
+import http from 'node:http';
+
+function escapeHtml(teks) {
+  return String(teks)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://127.0.0.1');
+  const kata = url.searchParams.get('q') ?? '';
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Content-Security-Policy', "default-src 'self'");
+  res.end(`<p>Hasil pencarian untuk: ${escapeHtml(kata)}</p>\n`);
+}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+```
+
+```text
+toko siap di http://127.0.0.1:4000
+```
+
+```bash
+curl -i --get --data-urlencode "q=<script>alert('halo')</script>" http://127.0.0.1:4000/cari
+```
+
+```text
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Security-Policy: default-src 'self'
+Date: Fri, 11 Dec 2026 13:38:08 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Content-Length: 81
+
+<p>Hasil pencarian untuk: &lt;script&gt;alert(&#39;halo&#39;)&lt;/script&gt;</p>
+```
+
+Browser sekarang menampilkan payload itu sebagai teks, tanpa menjalankannya. Header `Content-Security-Policy` jadi lapis kedua. Dengan `default-src 'self'`, browser cuma memuat script dari origin toko sendiri dan menolak script inline, jadi `<script>` yang lolos dari escaping pun nggak dijalankan. CSP tetap bukan pengganti escaping, karena kebijakan yang longgar, misalnya yang memuat `'unsafe-inline'`, hampir nggak menahan apa-apa. Header ini dibahas lagi bersama header keamanan lain di bab [HTTPS dan Header Keamanan](../../infra/https-header/).
+
+## Konteks menentukan cara escape
+
+Fungsi `escapeHtml` cocok untuk teks di antara tag dan nilai atribut yang diapit tanda kutip. Di konteks lain aturannya berbeda. Misalnya, halaman produk menampilkan link ke situs penjual, dan alamatnya diisi sendiri oleh penjual:
+
+```js
+function escapeHtml(teks) {
+  return String(teks)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function urlAman(input) {
+  try {
+    const url = new URL(input);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '#';
+  } catch {
+    return '#';
+  }
+}
+
+// URL "situs penjual" yang diisi sendiri oleh penjual, untuk atribut href
+const situsPenjual = 'javascript:alert(1)';
+console.log('escapeHtml saja :', escapeHtml(situsPenjual));
+console.log('lewat urlAman   :', urlAman(situsPenjual));
+console.log('URL https biasa :', urlAman('https://contoh.test/toko'));
+
+const data = { cari: '</script><script>alert(1)</script>' };
+console.log(`<script>const data = ${JSON.stringify(data)};</script>`);
+console.log(`<script>const data = ${JSON.stringify(data).replaceAll('<', '\\u003c')};</script>`);
+```
+
+```text
+escapeHtml saja : javascript:alert(1)
+lewat urlAman   : #
+URL https biasa : https://contoh.test/toko
+<script>const data = {"cari":"</script><script>alert(1)</script>"};</script>
+<script>const data = {"cari":"\u003c/script>\u003cscript>alert(1)\u003c/script>"};</script>
+```
+
+Baris pertama menunjukkan bahwa `javascript:alert(1)` nggak mengandung satu pun karakter yang di-escape. Nilai itu masuk ke atribut `href` dalam keadaan utuh, dan link-nya menjalankan JavaScript saat diklik. Fungsi `urlAman` memeriksa skemanya dengan `new URL()` dan cuma mengizinkan `http:` serta `https:`. Di dalam tag `<script>`, `JSON.stringify` belum cukup karena browser menutup elemen script begitu bertemu `</script>`, sekalipun letaknya di tengah string. Mengganti `<` dengan `\u003c` menutup jalan itu, dan JavaScript tetap membacanya sebagai karakter `<`. Nilai atribut juga harus selalu diapit tanda kutip, sebab tanpa kutip, spasi saja sudah cukup untuk memulai atribut baru.
+
+## HttpOnly dan framework
+
+Cookie session yang diberi flag `HttpOnly` nggak bisa dibaca lewat `document.cookie`, jadi script hasil XSS nggak bisa mencurinya begitu saja. Dampaknya cuma berkurang, karena script itu masih bisa mengirim request dari halaman korban, dan browser tetap menyertakan cookie-nya.
+
+React, Vue, dan template engine modern meng-escape nilai secara otomatis, jadi `{nama}` di JSX atau `{{ nama }}` di template Vue aman untuk teks. Pengaman itu hilang saat kamu memakai jalan pintas untuk HTML mentah: `innerHTML` di DOM, `dangerouslySetInnerHTML` di React, atau `v-html` di Vue. Kalau HTML dari pengguna memang harus tampil, misalnya deskripsi produk yang memakai huruf tebal, saring dulu dengan sanitizer yang terawat seperti DOMPurify, jangan dengan regex buatan sendiri.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Setelah agent mengubah frontend, jalankan `git diff | grep -nE "innerHTML|dangerouslySetInnerHTML|v-html"`. Tiap baris yang muncul butuh alasan yang jelas dan data yang sudah disaring. Isi juga setiap kolom input baru dengan `<b>tes</b>`: kalau hasilnya tampil tebal, input itu masuk ke HTML tanpa di-escape.
+</Aside>
+
+## Ringkasan
+
+- XSS terjadi saat input masuk ke HTML tanpa di-escape, sehingga browser menjalankannya sebagai script di origin-mu. Bentuknya bisa reflected, stored, atau DOM-based.
+- Escape `& < > " '` untuk teks dan atribut berkutip, cek skema URL, dan pakai `JSON.stringify` plus `\u003c` di dalam `<script>`.
+- CSP tanpa `'unsafe-inline'` dan cookie `HttpOnly` mengurangi dampak kalau ada yang lolos.
+- Framework meng-escape otomatis, kecuali lewat `innerHTML`, `dangerouslySetInnerHTML`, atau `v-html`.

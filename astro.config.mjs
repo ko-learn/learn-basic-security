@@ -1,0 +1,29 @@
+// @ts-check
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+
+const section = (label, directory) => ({ label, items: [{ autogenerate: { directory } }] });
+
+export default defineConfig({
+	// GitHub Actions sets the owner; locally it falls back to a placeholder.
+	site: `https://${(process.env.GITHUB_REPOSITORY_OWNER ?? 'username').toLowerCase()}.github.io`,
+	// Must match the repository name (project page: <owner>.github.io/learn-basic-security).
+	base: '/learn-basic-security',
+	integrations: [
+		starlight({
+			title: 'Learn Basic Security',
+			description: 'Belajar keamanan dasar aplikasi web: celah yang paling sering muncul, cara menutupnya, dan kebiasaan aman saat bekerja dengan AI agent.',
+			defaultLocale: 'root',
+			locales: { root: { label: 'Bahasa Indonesia', lang: 'id' } },
+			lastUpdated: false,
+			sidebar: [
+				section('Mulai', 'mulai'),
+				section('Celah Web', 'web'),
+				section('Autentikasi', 'auth'),
+				section('Rahasia dan Kriptografi', 'rahasia'),
+				section('Infrastruktur', 'infra'),
+				section('Keamanan AI', 'ai'),
+			],
+		}),
+	],
+});

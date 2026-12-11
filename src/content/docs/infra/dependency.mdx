@@ -1,0 +1,113 @@
+---
+title: Dependency dan Supply Chain
+description: Paket npm berjalan dengan izinmu. Cara mengunci versi, memantau kerentanan, mewaspadai nama paket palsu, dan memeriksa paket sebelum dipasang.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Kamu butuh fungsi kecil untuk memformat rupiah, lalu mengetik `npm install`. Paket itu membawa dependency-nya sendiri, yang membawa dependency lagi, dan semua kodenya nanti berjalan dengan izin yang sama seperti aplikasi tokomu: bisa membaca `.env`, membuka koneksi jaringan, dan menyentuh database.
+
+## Kunci versinya
+
+File `package-lock.json` mencatat versi persis dan hash `integrity` dari setiap paket, termasuk dependency milik dependency. Commit file itu. Di CI dan saat deploy, pakai `npm ci`. Perintah ini menginstal persis sesuai lockfile, menghapus `node_modules` lama lebih dulu, dan berhenti dengan error kalau lockfile nggak cocok dengan `package.json`, jadi build di server nggak diam-diam mengambil versi yang belum pernah kamu uji.
+
+```bash title="Terminal"
+npm ci
+npm audit
+```
+
+Versi yang terkunci juga bisa menua dan ketahuan punya celah. `npm audit` membandingkan versi di lockfile dengan database kerentanan yang sudah diketahui. Supaya update nggak menumpuk jadi satu lompatan besar yang menakutkan, pasang Dependabot atau Renovate untuk membuka pull request update secara rutin, lalu biarkan test memastikan update itu nggak merusak apa pun.
+
+## Nama yang hampir benar
+
+Penyerang tahu orang sering salah ketik, jadi mereka mendaftarkan nama seperti `expresss` atau `lodahs` dan mengisinya dengan kode jahat, trik yang dikenal sebagai typosquatting. Variasi barunya, slopsquatting, memanfaatkan AI: model kadang menyarankan nama paket yang terdengar masuk akal tapi nggak pernah ada, dan nama karangan yang sering muncul bisa didaftarkan penyerang lebih dulu.
+
+Skrip berikut membaca dependency dari `toko/package.json` dan menandai nama yang berjarak satu atau dua huruf dari paket populer:
+
+```json title="toko/package.json"
+{
+  "name": "toko",
+  "version": "1.0.0",
+  "dependencies": {
+    "expresss": "^4.21.0",
+    "lodahs": "^4.17.21",
+    "dotenv": "^16.4.5",
+    "preact": "^10.24.0",
+    "axois": "^1.7.7"
+  }
+}
+```
+
+```js
+import { readFileSync } from 'node:fs';
+
+// contoh kecil; daftar sungguhan bisa berisi ribuan nama paket terpopuler
+const populer = ['express', 'lodash', 'react', 'axios', 'dotenv', 'chalk', 'debug'];
+
+// jarak Levenshtein: jumlah huruf minimal yang perlu disisipkan, dihapus, atau diganti
+function jarak(a, b) {
+  let baris = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const baru = [i];
+    for (let j = 1; j <= b.length; j++) {
+      baru[j] = Math.min(baris[j] + 1, baru[j - 1] + 1, baris[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    baris = baru;
+  }
+  return baris[b.length];
+}
+
+const { dependencies } = JSON.parse(readFileSync('toko/package.json', 'utf8'));
+for (const nama of Object.keys(dependencies)) {
+  const mirip = populer.find((p) => p !== nama && jarak(nama, p) <= 2);
+  console.log(mirip ? `CEK ${nama}: mirip ${mirip} (jarak ${jarak(nama, mirip)})` : `ok  ${nama}`);
+}
+```
+
+```text
+CEK expresss: mirip express (jarak 1)
+CEK lodahs: mirip lodash (jarak 2)
+ok  dotenv
+CEK preact: mirip react (jarak 1)
+CEK axois: mirip axios (jarak 2)
+```
+
+Tiga nama memang salah ketik. Yang menarik, `preact` ikut ditandai, padahal itu paket sah yang cukup terkenal. Anggap hasil skrip seperti ini sebagai daftar yang perlu diperiksa manual, dan pasang di CI supaya nama aneh ketahuan sebelum masuk ke `main`.
+
+## Script yang jalan saat install
+
+Paket boleh punya script `preinstall`, `install`, dan `postinstall`, dan npm menjalankannya otomatis saat instalasi, bahkan sebelum kamu sempat meng-import paketnya. Banyak serangan supply chain bersembunyi di sini. Opsi `--ignore-scripts` mematikannya, dan `npm query` membantu mencari paket mana saja di project yang punya script seperti itu:
+
+```bash title="Terminal"
+npm install --ignore-scripts
+npm query ":attr(scripts, [postinstall])"
+```
+
+Supaya berlaku permanen, tulis `ignore-scripts=true` di `.npmrc` project. Beberapa paket memang butuh script install, misalnya yang mengompilasi kode native, jadi paket seperti itu perlu kamu izinkan dengan sadar.
+
+## Sebelum menambah paket baru
+
+Luangkan dua menit sebelum memasang paket yang belum pernah kamu pakai:
+
+- Pastikan namanya persis sama dengan yang tertulis di dokumentasi resmi project itu.
+- Buka repository yang ditautkan dan cocokkan dengan paketnya. Repo yang kosong atau milik project lain patut dicurigai.
+- Lihat jumlah download, umur paket, dan riwayat rilisnya. Paket berumur seminggu dengan nama mirip paket terkenal, atau rilis mendadak setelah bertahun-tahun sepi dari maintainer baru, layak diperiksa lebih teliti.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Sebelum menjalankan `npm install` yang disarankan agent, cek dulu paketnya:
+
+```bash title="Terminal"
+npm view nama-paket name repository.url time.created maintainers
+```
+
+Error `E404` berarti paket itu nggak ada dan namanya dikarang. Kalau ada, cocokkan `repository.url` dengan repo yang kamu kenal dan lihat `time.created`. Setelah agent selesai, jalankan `git diff package.json` untuk melihat dependency apa saja yang bertambah.
+</Aside>
+
+## Ringkasan
+
+- Dependency, termasuk dependency dari dependency, berjalan dengan semua izin aplikasimu.
+- Commit `package-lock.json`, pakai `npm ci` di CI, dan biarkan `npm audit` serta Dependabot atau Renovate memantau versi yang menua.
+- Nama yang selisih satu dua huruf dari paket populer, atau nama yang cuma pernah disebut AI, harus dicek sebelum dipasang.
+- Script install berjalan otomatis, jadi pertimbangkan `--ignore-scripts` dan periksa paket mana yang membutuhkannya.
