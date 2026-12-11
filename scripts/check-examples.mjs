@@ -34,8 +34,8 @@ const targets = args.filter((a) => !a.startsWith('--'));
 const docsRoot = 'src/content/docs';
 const sandboxPrefix = `check-examples-${basename(process.cwd()).replace(/[^\w-]/g, '')}-`;
 
-// ---------- lock: one check per repository at a time (the examples use fixed ports) ----------
-const lockFile = resolve('.check-examples.lock');
+// ---------- lock: one check at a time on this machine (the examples of every learn-* site share fixed ports) ----------
+const lockFile = join(tmpdir(), 'learn-check-examples.lock');
 let heartbeat = null;
 async function acquireLock() {
 	const start = Date.now();
@@ -49,8 +49,8 @@ async function acquireLock() {
 		} catch {
 			// A lock that has not been touched for a minute belongs to a run that was killed.
 			try { if (Date.now() - statSync(lockFile).mtimeMs > 60_000) rmSync(lockFile, { force: true }); } catch {}
-			if (!announced) { console.log('waiting for another check-examples run in this repository...'); announced = true; }
-			if (Date.now() - start > 30 * 60_000) throw new Error('timed out waiting for .check-examples.lock');
+			if (!announced) { console.log(`waiting for another check-examples run (lock: ${lockFile})...`); announced = true; }
+			if (Date.now() - start > 60 * 60_000) throw new Error(`timed out waiting for ${lockFile}`);
 			await sleep(500);
 		}
 	}
@@ -146,7 +146,9 @@ function expandTabs(line) {
 	return out;
 }
 function clean(text) {
-	let t = text.replace(/\r\n?/g, '\n').replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+	// A bare \r returns the cursor to the start of the line, so a terminal shows only the text written last (git's progress lines).
+	let t = text.replace(/\r\n/g, '\n').replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+		.split('\n').map((l) => (l.includes('\r') ? l.split('\r').filter((p) => p.trim()).pop() ?? '' : l)).join('\n');
 	for (const [re, to] of WIN_ERRORS) t = t.replace(re, to);
 	return t.split('\n').map((l) => expandTabs(l).replace(/\s+$/, '')).join('\n').replace(/^\n+|\n+$/g, '');
 }
@@ -352,7 +354,7 @@ class Chapter {
 		for (const d of [this.home, this.state, join(this.prefix, 'temp'), join(this.fs, 'var', 'www'), join(this.fs, 'var', 'log', 'nginx'), join(this.fs, 'run'), join(this.fs, 'tmp')]) mkdirSync(d, { recursive: true });
 		writeFileSync(join(this.state, 'tick'), '0');
 		writeFileSync(join(this.state, 'cwd'), mixed(this.home));
-		writeFileSync(join(this.state, 'gitconfig'), '[user]\n\tname = Rani\n\temail = rani@example.com\n[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n\tpager = cat\n[safe]\n\tdirectory = *\n');
+		writeFileSync(join(this.state, 'gitconfig'), '[user]\n\tname = Rani\n\temail = rani@example.com\n[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n\tpager = cat\n[log]\n\tdecorate = short\n[safe]\n\tdirectory = *\n');
 		writeFileSync(join(this.home, '.curlrc'), '--silent\n--show-error\n');
 		writeFileSync(join(this.home, '_curlrc'), '--silent\n--show-error\n');
 		// Data files that readers download from the site (public/*.sql and similar) start in the home folder.
