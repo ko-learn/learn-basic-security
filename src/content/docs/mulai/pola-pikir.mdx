@@ -1,0 +1,119 @@
+---
+title: Pola Pikir Keamanan
+description: Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Seminggu setelah toko online-mu buka, masuk pesanan headset seharga Rp1.000, padahal harga di katalog Rp350.000. Nggak ada server yang dibobol. Kodenya berjalan persis seperti yang ditulis, dan justru di situ masalahnya.
+
+## Celah lahir dari asumsi
+
+Kode checkout-nya kira-kira begini: halaman toko mengirim isi keranjang lengkap dengan harga, lalu server tinggal menjumlahkan.
+
+```js
+// harga ikut dikirim browser, server tinggal menjumlahkan
+function hitungTotal(keranjang) {
+  let total = 0;
+  for (const item of keranjang) {
+    total += item.harga * item.jumlah;
+  }
+  return total;
+}
+
+const dariHalamanToko = [
+  { produk: 'headset', harga: 350000, jumlah: 1 },
+  { produk: 'mouse', harga: 120000, jumlah: 2 },
+];
+const sudahDiubah = [
+  { produk: 'headset', harga: 1000, jumlah: 1 },
+  { produk: 'mouse', harga: 120000, jumlah: 2 },
+];
+
+console.log('normal :', hitungTotal(dariHalamanToko));
+console.log('diubah :', hitungTotal(sudahDiubah));
+```
+
+```text
+normal : 590000
+diubah : 241000
+```
+
+Penulisnya berasumsi harga selalu datang dari halaman toko yang ia buat sendiri. Kenyataannya, siapa pun bisa menyalin request itu dari DevTools, mengganti angkanya, lalu mengirimnya lewat curl. Asumsi yang sama sering muncul soal pemanggil: endpoint yang "cuma dipakai halaman admin" tetap bisa dipanggil siapa saja yang tahu URL-nya.
+
+Garis antara bagian yang kamu kendalikan (server, database) dan bagian yang dikendalikan orang lain (browser, aplikasi di HP pengguna, layanan pihak ketiga) disebut **trust boundary**. Semua yang menyeberangi garis itu, entah body, query string, header, atau cookie, harus diperiksa ulang di server.
+
+## Harga ditentukan server
+
+Versi yang benar cuma menerima id produk dan jumlah dari browser. Harganya dicari di katalog milik server.
+
+```js
+const katalog = new Map([
+  ['headset', 350000],
+  ['mouse', 120000],
+]);
+
+function hitungTotal(keranjang) {
+  let total = 0;
+  for (const item of keranjang) {
+    const harga = katalog.get(item.produk);
+    if (harga === undefined) {
+      throw new Error(`produk tidak dikenal: ${item.produk}`);
+    }
+    total += harga * item.jumlah;
+  }
+  return total;
+}
+
+const sudahDiubah = [
+  { produk: 'headset', harga: 1000, jumlah: 1 },
+  { produk: 'mouse', harga: 120000, jumlah: 2 },
+];
+console.log('total  :', hitungTotal(sudahDiubah));
+
+try {
+  hitungTotal([{ produk: 'voucher-gratis', jumlah: 1 }]);
+} catch (err) {
+  console.log('ditolak:', err.message);
+}
+```
+
+```text
+total  : 590000
+ditolak: produk tidak dikenal: voucher-gratis
+```
+
+Field `harga: 1000` masih ikut terkirim, tapi fungsi ini nggak pernah membacanya, dan produk yang nggak ada di katalog langsung ditolak. Kode ini masih percaya pada `jumlah`. Coba ganti jumlah mouse jadi `-2`, dan totalnya turun ke 110000. Lubang itu ditutup di bab [Validasi Input](../../web/validasi-input/).
+
+## Threat model sederhana
+
+Sebelum membuat fitur, jawab dulu tiga pertanyaan. Jawabannya disebut **threat model**, dan untuk toko kecil bentuknya bisa sesederhana ini:
+
+- Apa yang dilindungi: data pelanggan, nilai pesanan, akun admin.
+- Dari siapa: pembeli iseng yang mengubah request, bot yang mencoba ribuan password, sampai pegawai yang aksesnya terlalu luas.
+- Lewat pintu mana: form checkout, API, halaman admin, upload file, dan library pihak ketiga.
+
+Dari situ kelihatan bagian mana yang perlu dijaga paling ketat. Checkout dan halaman admin jelas lebih berisiko daripada halaman "Tentang Kami".
+
+## Kerahasiaan, integritas, ketersediaan
+
+Dampak sebuah celah biasanya diukur dengan tiga hal yang disingkat CIA. Confidentiality (kerahasiaan) dilanggar kalau Rani bisa membaca alamat Budi. Bug harga tadi menyerang integrity (integritas), karena data pesanan diubah oleh orang yang nggak berhak. Availability (ketersediaan) yang kena kalau toko lumpuh dibanjiri request tepat di hari promo.
+
+Banyak bab berikutnya membahas kategori dari OWASP Top 10, daftar risiko aplikasi web paling umum yang rutin diterbitkan komunitas OWASP.
+
+## Tiga prinsip yang dipakai terus
+
+Pertahanan yang baik disusun berlapis (defense in depth). Validasi input, query berparameter, dan akun database yang haknya terbatas saling menutupi, jadi satu lapis yang jebol belum langsung jadi bencana. Tiap komponen juga cukup diberi hak yang ia butuhkan (least privilege): aplikasi toko perlu menulis ke tabel pesanan, tapi nggak perlu bisa menghapus tabel. Terakhir, kondisi awalnya harus yang paling aman (secure defaults), misalnya endpoint baru tertutup sampai diberi izin dan mode debug mati di production.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Kode buatan agent biasanya lancar di jalur normal, saat input wajar dan pengguna jujur. Setelah agent membuat endpoint, tanyakan: "apa yang terjadi kalau `jumlah` bernilai `-5`, `harga` diisi `1`, atau `produk` nggak ada di katalog?" Lalu kirim sendiri request itu dengan curl. Jalankan juga `grep -rn "req.body" src/` dan periksa apakah ada harga, total, atau role yang diambil langsung dari body.
+</Aside>
+
+## Ringkasan
+
+- Celah sering lahir dari asumsi: input pasti wajar, dan pemanggilnya pasti halamanmu sendiri.
+- Data yang menyeberangi trust boundary diperiksa ulang di server, dan nilai penting seperti harga dihitung di server.
+- Threat model menjawab apa yang dilindungi, dari siapa, dan lewat pintu mana.
+- Dampak diukur dengan kerahasiaan, integritas, dan ketersediaan. Pertahanannya berlapis, dengan hak seminimal mungkin dan pengaturan awal yang aman.

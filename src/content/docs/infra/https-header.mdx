@@ -1,0 +1,104 @@
+---
+title: HTTPS dan Header Keamanan
+description: Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Budi belanja lewat Wi-Fi gratis di kedai kopi. Kalau toko masih memakai HTTP biasa, siapa pun yang mengendalikan jaringan itu bisa membaca setiap halaman yang Budi buka, dan bisa juga mengubahnya di tengah jalan.
+
+## Semua halaman, bukan cuma login
+
+Orang sering mengira HTTPS cuma perlu di halaman login. Padahal TLS memberi dua jaminan untuk setiap request: isinya nggak bisa dibaca pihak di tengah jalan, dan isinya nggak bisa diubah tanpa ketahuan. Halaman produk yang dikirim lewat HTTP bisa disisipi script yang mencuri isi form checkout beberapa klik kemudian, atau nomor rekening di halaman pembayaran bisa ditukar. Sertifikat sekarang gratis lewat Let's Encrypt, jadi alasan untuk menunda hampir nggak ada.
+
+Redirect dari `http://` ke `https://` masih menyisakan satu celah: request pertama tetap lewat HTTP. Header `Strict-Transport-Security` (HSTS) menutup celah itu untuk kunjungan berikutnya: browser diminta langsung memakai HTTPS untuk domain itu selama `max-age` detik, bahkan saat user mengetik `http://`. Browser cuma mematuhi header ini kalau diterima lewat HTTPS. Mulailah dengan `max-age` yang kecil, karena subdomain yang belum siap HTTPS bakal nggak bisa dibuka sama sekali begitu `includeSubDomains` aktif.
+
+## Header dari aplikasi
+
+Sebagian pertahanan lain dipasang lewat header yang dikirim aplikasi di setiap response. Server berikut memasangnya di satu tempat, sebelum handler apa pun berjalan:
+
+```js title="server.js"
+import { createServer } from 'node:http';
+
+const HEADER_KEAMANAN = {
+  'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  // diabaikan browser kalau datang lewat HTTP; di produksi response ini lewat HTTPS
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+};
+
+createServer((req, res) => {
+  for (const [nama, nilai] of Object.entries(HEADER_KEAMANAN)) res.setHeader(nama, nilai);
+
+  if (req.url !== '/') {
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.end('halaman nggak ditemukan\n');
+  }
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.end('<h1>Toko</h1>\n');
+}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+```
+
+```text
+toko siap di http://127.0.0.1:4000
+```
+
+Opsi `-I` meminta header-nya saja:
+
+```bash
+curl -I http://127.0.0.1:4000/
+```
+
+```text
+HTTP/1.1 200 OK
+Content-Security-Policy: default-src 'self'; frame-ancestors 'none'
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+Content-Type: text/html; charset=utf-8
+Date: Fri, 11 Dec 2026 13:37:33 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+```
+
+Header seperti ini gampang hilang di halaman error atau file statis, jadi cek juga URL yang nggak ada:
+
+```bash
+curl -I http://127.0.0.1:4000/belum-ada | grep -iE '^(HTTP|content-security)'
+```
+
+```text
+HTTP/1.1 404 Not Found
+Content-Security-Policy: default-src 'self'; frame-ancestors 'none'
+```
+
+## Arti tiap header
+
+`Content-Security-Policy` memberi tahu browser dari mana saja script, gambar, dan style boleh dimuat. Dengan `default-src 'self'`, semua sumber harus berasal dari domain toko sendiri, dan script inline nggak dijalankan, termasuk script yang berhasil disisipkan lewat [XSS](../../web/xss/). Direktif `frame-ancestors 'none'` melarang halaman dimuat di dalam iframe situs lain, sehingga penyerang nggak bisa menumpuk tombol palsu di atas tombol "Bayar" (clickjacking). `X-Frame-Options: DENY` melakukan hal yang sama untuk browser lama.
+
+Tanpa `nosniff`, browser kadang menebak jenis file dari isinya. Dengan header itu, file yang dikirim sebagai `text/plain`, misalnya hasil upload user, nggak akan dijalankan sebagai script. `Referrer-Policy` membatasi informasi yang ikut terkirim saat user pindah ke situs lain: cukup origin-nya, bukan URL lengkap yang mungkin memuat id pesanan. `Permissions-Policy` mematikan fitur browser yang memang nggak dipakai toko, jadi script pihak ketiga pun nggak bisa meminta akses kamera atau lokasi.
+
+<Aside type="tip">
+CSP yang terlalu ketat bisa merusak halaman. Kirim dulu kebijakannya lewat `Content-Security-Policy-Report-Only`, lihat apa saja yang dilaporkan di console browser, baru ganti ke header yang sebenarnya.
+</Aside>
+
+## Cookie Secure dan mixed content
+
+HTTPS di halaman belum menjamin cookie aman. Tanpa flag `Secure`, cookie sesi tetap ikut terkirim setiap kali browser membuka alamat `http://` di domain itu, dan penyerang di jaringan yang sama bisa memancing request seperti itu, misalnya lewat link di halaman HTTP lain. Bab [Session dan Cookie](../../auth/session-cookie/) membahas flag ini bersama `HttpOnly` dan `SameSite`.
+
+Masalah sejenis muncul di arah sebaliknya. Halaman HTTPS yang memuat script dari `http://` disebut mixed content, dan script itu diblokir browser karena bisa diubah di jalan. Perbaiki URL sumbernya jadi `https://`, atau tambahkan direktif `upgrade-insecure-requests` di CSP supaya browser otomatis meminta versi HTTPS-nya.
+
+## Ringkasan
+
+- HTTPS menjaga isi setiap halaman dari penyadapan dan perubahan, jadi pasang di seluruh situs dan kunci dengan HSTS.
+- CSP, `nosniff`, perlindungan iframe, `Referrer-Policy`, dan `Permissions-Policy` dipasang aplikasi di setiap response, termasuk halaman error.
+- `curl -I` cara cepat untuk memastikan header-nya benar-benar terkirim.
+- Cookie sesi butuh flag `Secure`, dan semua sumber di halaman HTTPS harus dimuat lewat HTTPS juga.

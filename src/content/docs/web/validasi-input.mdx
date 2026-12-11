@@ -1,0 +1,147 @@
+---
+title: Validasi Input
+description: Memeriksa input di server dengan allowlist, normalisasi, dan penolakan yang jelas, lewat endpoint pesanan yang diuji dengan curl.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Form pesanan di toko sudah memakai `<input type="number" min="1">`, jadi browser menolak jumlah nol atau negatif. Sayangnya, request ke server bisa dikirim tanpa lewat form itu sama sekali.
+
+## Validasi di browser cuma kenyamanan
+
+Atribut seperti `required`, `min`, dan `pattern` membantu pengguna jujur yang salah ketik, karena pesan error muncul sebelum form terkirim. Sebagai pengaman, nilainya nol: curl, DevTools, atau script bisa mengirim request langsung ke server dengan isi apa pun. Pemeriksaan yang menentukan selalu yang ada di server, dan biasanya mencakup empat hal: tipe, panjang, format, dan rentang nilai.
+
+## Endpoint pesanan yang menolak input aneh
+
+Server berikut menerima pesanan dalam bentuk JSON. Tiap field dicek, dan semua kesalahan dikumpulkan dulu sebelum dikirim balik dengan status 400.
+
+```js title="server.js"
+import http from 'node:http';
+
+const PRODUK = new Set(['headset', 'mouse', 'keyboard']);
+const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/;
+let nomorTerakhir = 0;
+
+function validasi(data) {
+  const errors = [];
+  if (!PRODUK.has(data.produk)) {
+    errors.push('produk tidak dikenal');
+  }
+  if (!Number.isInteger(data.jumlah) || data.jumlah < 1 || data.jumlah > 20) {
+    errors.push('jumlah harus bilangan bulat 1 sampai 20');
+  }
+  // normalisasi dulu, baru validasi
+  const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+  if (email.length > 254 || !POLA_EMAIL.test(email)) {
+    errors.push('format email salah');
+  }
+  return { errors, pesanan: { produk: data.produk, jumlah: data.jumlah, email } };
+}
+
+function balas(res, status, isi) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify(isi) + '\n');
+}
+
+http.createServer(async (req, res) => {
+  if (req.method !== 'POST' || req.url !== '/pesanan') {
+    return balas(res, 404, { errors: ['tidak ditemukan'] });
+  }
+  req.setEncoding('utf8');
+  let body = '';
+  for await (const potongan of req) body += potongan;
+
+  let data;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    return balas(res, 400, { errors: ['body harus JSON'] });
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    return balas(res, 400, { errors: ['body harus objek JSON'] });
+  }
+
+  const { errors, pesanan } = validasi(data);
+  if (errors.length > 0) return balas(res, 400, { errors });
+  balas(res, 201, { id: ++nomorTerakhir, ...pesanan });
+}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+```
+
+```text
+toko siap di http://127.0.0.1:4000
+```
+
+Pesanan yang wajar diterima dengan status 201. Email-nya sengaja diberi spasi dan huruf besar.
+
+```bash
+curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
+  -d '{"produk":"headset","jumlah":2,"email":"  Rani@Contoh.Test "}' \
+  http://127.0.0.1:4000/pesanan
+```
+
+```text
+{"id":1,"produk":"headset","jumlah":2,"email":"rani@contoh.test"}
+status 201
+```
+
+Berikutnya tiga pesanan yang salah: jumlah negatif, jumlah yang nggak masuk akal, lalu jumlah berupa string ditambah email yang formatnya rusak.
+
+```bash
+curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
+  -d '{"produk":"headset","jumlah":-3,"email":"rani@contoh.test"}' http://127.0.0.1:4000/pesanan
+curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
+  -d '{"produk":"headset","jumlah":5000000,"email":"rani@contoh.test"}' http://127.0.0.1:4000/pesanan
+curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
+  -d '{"produk":"headset","jumlah":"2","email":"rani(at)contoh"}' http://127.0.0.1:4000/pesanan
+```
+
+```text
+{"errors":["jumlah harus bilangan bulat 1 sampai 20"]}
+status 400
+{"errors":["jumlah harus bilangan bulat 1 sampai 20"]}
+status 400
+{"errors":["jumlah harus bilangan bulat 1 sampai 20","format email salah"]}
+status 400
+```
+
+Nilai `"2"` ikut ditolak walaupun kelihatan seperti angka. Server ini sengaja nggak mengubah tipe diam-diam, karena tipe yang salah biasanya tanda ada yang nggak beres di sisi pengirim. Pesan error-nya cukup jelas bagi pengguna, dan nggak membocorkan detail internal seperti stack trace.
+
+## Allowlist, normalisasi, lalu tolak
+
+Field `produk` dicek dengan allowlist: cuma nama yang ada di `PRODUK` yang diterima. Kebalikannya, denylist, mencoba mendaftar semua input berbahaya, dan daftar seperti itu nggak pernah lengkap. Regex email juga bekerja sebagai allowlist karena ia mendefinisikan bentuk yang diterima. Bentuknya sengaja sederhana, sebab bukti bahwa alamat itu benar-benar ada baru didapat lewat email konfirmasi.
+
+Urutannya juga penting. Email di-trim dan diubah ke huruf kecil dulu, baru dicek, jadi yang divalidasi sama persis dengan yang disimpan. Itu sebabnya email berspasi tadi tersimpan sebagai `rani@contoh.test`.
+
+Kalau input-nya salah, tolak saja. Usaha "membersihkan" input sering berakhir dengan fungsi yang gampang dikelabui, misalnya fungsi yang membuang teks `<script>` ini:
+
+```js
+const bersihkan = (teks) => teks.replaceAll('<script>', '');
+
+console.log(bersihkan('<script>alert(1)</script>'));
+console.log(bersihkan('<scr<script>ipt>alert(1)</script>'));
+```
+
+```text
+alert(1)</script>
+<script>alert(1)</script>
+```
+
+Di input kedua, `<script>` diselipkan di tengah kata. Setelah potongan tengahnya dibuang, sisanya justru menyatu jadi tag yang utuh.
+
+## Validasi belum cukup
+
+Input yang lolos validasi belum tentu aman dipakai di mana saja. Nama seperti `O'Brien` atau ulasan yang memuat tanda `<` termasuk data sah yang memang harus diterima. Pengamannya ada di tempat data itu dipakai: query database memakai parameter (bab [SQL Injection](../sql-injection/)), dan teks yang tampil di HTML di-escape dulu (bab [XSS](../xss/)). Validasi menjaga data tetap masuk akal untuk aplikasimu, sementara output encoding menjaganya tetap aman di tujuan akhirnya.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Minta agent menuliskan aturan tiap field (tipe, panjang, rentang), lalu cocokkan dengan kodenya. Setelah itu kirim satu request curl untuk tiap aturan: jumlah negatif, string kosong, field yang hilang, dan body yang bukan JSON. Semuanya harus dijawab 400. Status 500 berarti ada input yang membuat kodenya crash dan belum ditangani.
+</Aside>
+
+## Ringkasan
+
+- Validasi di browser cuma membantu pengguna, keputusan akhirnya selalu di server.
+- Cek tipe, panjang, format, dan rentang, lalu balas 400 dengan pesan yang jelas.
+- Pakai allowlist, normalisasi input sebelum dicek, dan tolak input yang salah daripada mencoba membersihkannya.
+- Data yang valid tetap harus di-escape atau dikirim lewat parameter di tempat ia dipakai.

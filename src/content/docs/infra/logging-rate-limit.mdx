@@ -1,0 +1,160 @@
+---
+title: Logging dan Rate Limit
+description: Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Senin pagi, Budi melapor akunnya terasa aneh. Pertanyaan pertama tim toko: ada berapa percobaan login ke akun Budi selama akhir pekan, dan dari mana saja? Tanpa log yang rapi, jawabannya cuma tebakan.
+
+## Event yang layak dicatat
+
+Log keamanan berbeda dari log debugging. Isinya kejadian yang nanti ingin kamu telusuri: login gagal dan berhasil, akses yang ditolak, aksi admin, serta perubahan password atau email. Tulis tiap event sebagai satu baris JSON dengan field yang konsisten, misalnya `time`, `event`, `user`, dan `ip`, supaya log bisa dicari dan dihitung oleh mesin. OWASP Top 10 edisi 2021 bahkan punya kategori sendiri untuk kelalaian di sini, Security Logging and Monitoring Failures.
+
+## Jangan sampai rahasia ikut tercatat
+
+Kebiasaan yang paling sering bikin bocor justru terlihat polos: `console.log(req.body)` saat debugging, lalu lupa dihapus. Isi body login berarti password, dan log biasanya dibaca lebih banyak orang daripada database. Fungsi berikut menyaring data sebelum masuk log:
+
+```js
+const DISEMBUNYIKAN = new Set(['password', 'token', 'otp', 'authorization', 'cookie']);
+
+function amankan(data) {
+  const hasil = {};
+  for (const [kunci, nilai] of Object.entries(data)) {
+    const angka = typeof nilai === 'string' ? nilai.replace(/[ -]/g, '') : '';
+    if (DISEMBUNYIKAN.has(kunci.toLowerCase())) hasil[kunci] = '[disembunyikan]';
+    else if (/^\d{13,19}$/.test(angka)) hasil[kunci] = `**** ${angka.slice(-4)}`; // nomor kartu
+    else hasil[kunci] = nilai;
+  }
+  return hasil;
+}
+
+const body = { email: 'budi@contoh.test', password: 'teh-tarik-tanpa-gula', kartu: '4111 1111 1111 1111', catatan: 'kirim sore' };
+console.log(JSON.stringify(amankan(body)));
+```
+
+```text
+{"email":"budi@contoh.test","password":"[disembunyikan]","kartu":"**** 1111","catatan":"kirim sore"}
+```
+
+Nomor kartu cukup dicatat empat digit terakhirnya, dan password hilang sama sekali. Fungsi seperti ini cuma jaring pengaman. Cara yang lebih aman tetap membangun isi log dari field yang kamu pilih sendiri, bukan dari objek request utuh.
+
+## Batasi percobaan login
+
+Server berikut menghitung login gagal per IP dan per akun. Lima kegagalan dalam lima belas menit membuat request berikutnya dijawab `429 Too Many Requests`. Penghitung per IP menahan satu mesin yang mencoba banyak akun, sementara penghitung per akun menahan tebakan ke satu akun yang datang dari banyak IP.
+
+```js title="server.js"
+import { createServer } from 'node:http';
+import { appendFileSync } from 'node:fs';
+
+const BATAS = 5;
+const JENDELA_MS = 15 * 60 * 1000;
+const gagal = new Map(); // 'ip:...' atau 'akun:...' -> { jumlah, mulai }
+
+// demo: password polos supaya contoh pendek; aplikasi sungguhan menyimpan hash
+const akun = new Map([['budi', 'teh-tarik-tanpa-gula']]);
+
+function catat(event, data) {
+  appendFileSync('keamanan.log', JSON.stringify({ time: new Date().toISOString(), event, ...data }) + '\n');
+}
+
+function terlaluBanyak(kunci) {
+  const c = gagal.get(kunci);
+  return c !== undefined && Date.now() - c.mulai < JENDELA_MS && c.jumlah >= BATAS;
+}
+
+function tambahGagal(kunci) {
+  const c = gagal.get(kunci);
+  if (!c || Date.now() - c.mulai >= JENDELA_MS) gagal.set(kunci, { jumlah: 1, mulai: Date.now() });
+  else c.jumlah++;
+}
+
+function bacaForm(req) {
+  return new Promise((selesai) => {
+    let teks = '';
+    req.on('data', (potongan) => (teks += potongan));
+    req.on('end', () => selesai(new URLSearchParams(teks)));
+  });
+}
+
+createServer(async (req, res) => {
+  if (req.method !== 'POST' || req.url !== '/login') {
+    res.statusCode = 404;
+    return res.end();
+  }
+  const form = await bacaForm(req);
+  const user = form.get('user') ?? '';
+  const ip = req.socket.remoteAddress;
+  const kunci = [`ip:${ip}`, `akun:${user}`];
+
+  if (kunci.some(terlaluBanyak)) {
+    catat('login_diblokir', { user, ip });
+    res.statusCode = 429;
+    res.setHeader('Retry-After', String(JENDELA_MS / 1000));
+    return res.end('Terlalu banyak percobaan. Coba lagi nanti.\n');
+  }
+  if (!akun.has(user) || akun.get(user) !== form.get('password')) {
+    kunci.forEach(tambahGagal);
+    catat('login_gagal', { user, ip, alasan: akun.has(user) ? 'password salah' : 'user nggak ada' });
+    res.statusCode = 401;
+    return res.end('Nama user atau password salah.\n');
+  }
+  gagal.delete(`akun:${user}`);
+  catat('login_berhasil', { user, ip });
+  res.end('Selamat datang.\n');
+}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+```
+
+```text
+toko siap di http://127.0.0.1:4000
+```
+
+User selalu mendapat pesan yang sama, apa pun penyebab gagalnya, jadi penyerang nggak bisa memakai form login untuk mencari tahu user mana yang terdaftar. Penyebab sebenarnya tetap tersimpan di field `alasan` di log. Enam tebakan berturut-turut ke akun Budi:
+
+```bash
+for i in 1 2 3 4 5 6; do
+  curl -si -d "user=budi&password=tebakan$i" http://127.0.0.1:4000/login | grep '^HTTP/'
+done
+```
+
+```text
+HTTP/1.1 401 Unauthorized
+HTTP/1.1 401 Unauthorized
+HTTP/1.1 401 Unauthorized
+HTTP/1.1 401 Unauthorized
+HTTP/1.1 401 Unauthorized
+HTTP/1.1 429 Too Many Requests
+```
+
+Tebakan keenam langsung dijawab 429 tanpa password-nya dicek sama sekali. Response itu juga membawa header `Retry-After: 900`, tanda bagi klien untuk menunggu 900 detik sebelum mencoba lagi.
+
+## Harga sebuah lockout
+
+Sekarang Budi yang asli datang dengan password yang benar:
+
+```bash
+curl -d 'user=budi&password=teh-tarik-tanpa-gula' http://127.0.0.1:4000/login
+tail -n 3 keamanan.log
+```
+
+```text
+Terlalu banyak percobaan. Coba lagi nanti.
+{"time":"2026-12-11T13:38:31.350Z","event":"login_gagal","user":"budi","ip":"127.0.0.1","alasan":"password salah"}
+{"time":"2026-12-11T13:38:31.412Z","event":"login_diblokir","user":"budi","ip":"127.0.0.1"}
+{"time":"2026-12-11T13:38:31.584Z","event":"login_diblokir","user":"budi","ip":"127.0.0.1"}
+```
+
+Budi ikut tertolak. Itu sisi gelap penguncian akun: penyerang bisa sengaja mengunci akun orang lain cukup dengan menebak asal-asalan. Karena itu banyak aplikasi memilih jeda yang makin panjang di setiap kegagalan, batas per IP yang lebih ketat daripada batas per akun, atau verifikasi tambahan seperti MFA, alih-alih mengunci akun total. Penghitung di `Map` juga hilang saat server restart dan nggak terbagi antar-instance, jadi aplikasi yang jalan di beberapa server biasanya menyimpannya di Redis atau sejenisnya.
+
+<Aside type="caution">
+Di belakang reverse proxy, `req.socket.remoteAddress` berisi IP proxy, sehingga semua user terlihat datang dari satu alamat. Baca IP asli dari header seperti `X-Forwarded-For` hanya kalau header itu diisi proxy milikmu sendiri, karena siapa pun bisa mengirim header itu langsung dari curl.
+</Aside>
+
+## Ringkasan
+
+- Catat login, akses yang ditolak, dan aksi admin sebagai baris JSON yang konsisten.
+- Password, token, dan nomor kartu lengkap nggak boleh masuk log. Bangun isi log dari field pilihan, dan pakai penyaring sebagai pengaman tambahan.
+- Beri user pesan error yang umum, dan simpan penyebab sebenarnya di log.
+- Batasi percobaan login per IP dan per akun dengan status 429, sambil menimbang risiko akun yang sengaja dikunci penyerang.

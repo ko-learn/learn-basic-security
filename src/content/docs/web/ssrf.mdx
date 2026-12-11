@@ -1,0 +1,184 @@
+---
+title: SSRF
+description: Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.
+sidebar:
+  order: 6
+---
+
+Penjual di toko bisa menempelkan URL produk dari situs lain, lalu server mengambil halaman itu untuk membuat preview. Server-side request forgery (SSRF) memanfaatkan fakta bahwa server bisa menjangkau alamat yang nggak bisa dijangkau penjual, misalnya layanan admin yang cuma mendengarkan di `127.0.0.1`.
+
+## Fitur preview dan layanan internal
+
+Dua server berjalan bersamaan di bab ini. `admin-server.js` mewakili layanan internal tanpa login di port 4001, yang terasa aman karena cuma bisa dijangkau dari mesin itu sendiri.
+
+```js title="admin-server.js"
+import http from 'node:http';
+
+// layanan internal tanpa login, cuma mendengarkan di loopback
+http.createServer((req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify({ pelanggan: ['rani@contoh.test', 'budi@contoh.test'], stokGudang: 128 }) + '\n');
+}).listen(4001, '127.0.0.1', () => console.log('admin internal di http://127.0.0.1:4001'));
+```
+
+```text
+admin internal di http://127.0.0.1:4001
+```
+
+`preview-server.js` di port 4000 mengambil URL apa pun yang diminta dan mengembalikan 200 karakter pertamanya.
+
+```js title="preview-server.js"
+import http from 'node:http';
+
+http.createServer(async (req, res) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  const url = new URL(req.url, 'http://127.0.0.1');
+  if (url.pathname !== '/preview') {
+    res.statusCode = 404;
+    return res.end('tidak ada\n');
+  }
+  try {
+    const jawaban = await fetch(url.searchParams.get('url'));
+    const isi = await jawaban.text();
+    res.end(`preview (${jawaban.status}): ${isi.slice(0, 200).trimEnd()}\n`);
+  } catch (err) {
+    res.statusCode = 400;
+    res.end(`gagal mengambil URL: ${err.message}\n`);
+  }
+}).listen(4000, '127.0.0.1', () => console.log('preview siap di http://127.0.0.1:4000'));
+```
+
+```text
+preview siap di http://127.0.0.1:4000
+```
+
+## Server yang disuruh membuka pintu belakang
+
+Alih-alih URL produk, kirim alamat layanan admin:
+
+```bash
+curl --get --data-urlencode 'url=http://127.0.0.1:4001/' http://127.0.0.1:4000/preview
+```
+
+```text
+preview (200): {"pelanggan":["rani@contoh.test","budi@contoh.test"],"stokGudang":128}
+```
+
+Di lab, port 4001 sebenarnya bisa kamu buka langsung karena semuanya ada di laptopmu. Di server sungguhan, layanan seperti ini tersembunyi di balik firewall atau cuma mendengarkan di loopback, dan satu-satunya jalan ke sana justru lewat fitur preview. Di cloud, sasaran klasiknya alamat metadata `169.254.169.254`, yang di banyak penyedia cloud melayani informasi instance, kadang termasuk kredensial sementara.
+
+## Kenapa cek teks gagal
+
+Reaksi pertama biasanya memblokir teks `localhost` dan `127.0.0.1` di URL. Cek seperti itu gampang dilewati, karena satu alamat punya banyak cara penulisan:
+
+```js
+const kelihatanAman = (input) => !/localhost|127\.0\.0\.1/.test(input);
+
+const percobaan = [
+  'http://127.0.0.1:4001/',
+  'http://127.1:4001/',
+  'http://2130706433:4001/',
+  'http://[::1]:4001/',
+];
+for (const input of percobaan) {
+  const status = kelihatanAman(input) ? 'lolos  ' : 'ditolak';
+  console.log(status, input.padEnd(24), '->', new URL(input).hostname);
+}
+```
+
+```text
+ditolak http://127.0.0.1:4001/   -> 127.0.0.1
+lolos   http://127.1:4001/       -> 127.0.0.1
+lolos   http://2130706433:4001/  -> 127.0.0.1
+lolos   http://[::1]:4001/       -> [::1]
+```
+
+Parser URL, termasuk yang dipakai `fetch`, mengubah `127.1` dan angka desimal `2130706433` jadi `127.0.0.1`. Alamat `[::1]` menunjuk loopback lewat IPv6, dan nama domain biasa pun bisa diarahkan DNS-nya ke `127.0.0.1`. Jadi yang dicek harus alamat IP tujuannya, setelah nama host di-resolve.
+
+## Perbaikan: cek alamat hasil resolve
+
+Versi berikut me-resolve nama host lebih dulu, lalu menolak semua alamat yang jatuh di rentang loopback, jaringan privat, atau link-local (termasuk alamat metadata tadi), plus padanannya di IPv6. `net.BlockList` juga menangkap alamat IPv4 yang ditulis dalam bentuk IPv6, seperti `::ffff:127.0.0.1`.
+
+```js title="preview-server.js"
+import http from 'node:http';
+import net from 'node:net';
+import { lookup } from 'node:dns/promises';
+
+const TERLARANG = new net.BlockList();
+TERLARANG.addSubnet('0.0.0.0', 8);
+TERLARANG.addSubnet('10.0.0.0', 8); // privat
+TERLARANG.addSubnet('100.64.0.0', 10); // shared address space (CGNAT)
+TERLARANG.addSubnet('127.0.0.0', 8); // loopback
+TERLARANG.addSubnet('169.254.0.0', 16); // link-local, termasuk metadata cloud
+TERLARANG.addSubnet('172.16.0.0', 12); // privat
+TERLARANG.addSubnet('192.168.0.0', 16); // privat
+TERLARANG.addSubnet('::1', 128, 'ipv6'); // loopback IPv6
+TERLARANG.addSubnet('fc00::', 7, 'ipv6'); // privat IPv6
+TERLARANG.addSubnet('fe80::', 10, 'ipv6'); // link-local IPv6
+
+async function cekTujuan(input) {
+  const url = new URL(input);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`protokol ${url.protocol} tidak didukung`);
+  }
+  // hostname IPv6 ditulis dengan kurung siku, misalnya [::1]
+  const host = url.hostname.replace(/^\[(.*)\]$/, '$1');
+  for (const { address, family } of await lookup(host, { all: true })) {
+    if (TERLARANG.check(address, family === 6 ? 'ipv6' : 'ipv4')) {
+      throw new Error(`${address} termasuk alamat internal`);
+    }
+  }
+  return url;
+}
+
+http.createServer(async (req, res) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  const url = new URL(req.url, 'http://127.0.0.1');
+  if (url.pathname !== '/preview') {
+    res.statusCode = 404;
+    return res.end('tidak ada\n');
+  }
+  try {
+    const tujuan = await cekTujuan(url.searchParams.get('url'));
+    const jawaban = await fetch(tujuan, { redirect: 'manual' });
+    if (jawaban.status >= 300 && jawaban.status < 400) {
+      throw new Error('redirect tidak diikuti');
+    }
+    const isi = await jawaban.text();
+    res.end(`preview (${jawaban.status}): ${isi.slice(0, 200).trimEnd()}\n`);
+  } catch (err) {
+    res.statusCode = 400;
+    res.end(`ditolak: ${err.message}\n`);
+  }
+}).listen(4000, '127.0.0.1', () => console.log('preview siap di http://127.0.0.1:4000'));
+```
+
+```text
+preview siap di http://127.0.0.1:4000
+```
+
+```bash
+curl --get --data-urlencode 'url=http://127.0.0.1:4001/' http://127.0.0.1:4000/preview
+curl --get --data-urlencode 'url=http://2130706433:4001/' http://127.0.0.1:4000/preview
+curl --get --data-urlencode 'url=http://[::1]:4001/' http://127.0.0.1:4000/preview
+```
+
+```text
+ditolak: 127.0.0.1 termasuk alamat internal
+ditolak: 127.0.0.1 termasuk alamat internal
+ditolak: ::1 termasuk alamat internal
+```
+
+Opsi `redirect: 'manual'` membuat `fetch` berhenti di response 3xx. Tanpa opsi itu, `fetch` mengikuti redirect secara otomatis, dan situs yang lolos pengecekan bisa membalas dengan redirect ke `http://127.0.0.1:4001/`. Kalau redirect memang perlu diikuti, jalankan `cekTujuan` lagi untuk setiap tujuan barunya.
+
+## Allowlist dan isolasi
+
+Pengecekan di atas masih punya celah waktu. `fetch` me-resolve nama host sekali lagi saat menyambung, dan DNS milik penyerang bisa memberi jawaban berbeda di detik itu (DNS rebinding). Pertahanan yang lebih kuat ada di level jaringan: jalankan fetcher di mesin atau container yang memang nggak bisa menjangkau jaringan internal, atau lewatkan request-nya melalui proxy keluar yang menerapkan aturan yang sama.
+
+Kalau tujuan yang sah bisa didaftar, misalnya webhook yang cuma boleh dikirim ke domain mitra pembayaran, allowlist domain jauh lebih kuat daripada semua blokir di atas.
+
+## Ringkasan
+
+- SSRF terjadi saat server mengambil URL pilihan pengguna, sehingga pengguna bisa menjangkau layanan internal atau alamat metadata cloud lewat server-mu.
+- Blokir berbasis teks mudah dilewati karena satu alamat punya banyak bentuk, seperti `127.1`, `2130706433`, `[::1]`, atau domain yang diarahkan ke loopback.
+- Resolve nama host, tolak rentang loopback, privat, dan link-local, lalu jangan ikuti redirect tanpa cek ulang.
+- Allowlist tujuan dan fetcher yang terisolasi dari jaringan internal memberi perlindungan paling kuat.

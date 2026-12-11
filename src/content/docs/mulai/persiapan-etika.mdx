@@ -1,0 +1,93 @@
+---
+title: Lab dan Etika
+description: Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Setelah membaca bab [SQL Injection](../../web/sql-injection/) nanti, wajar kalau kamu penasaran mengetik tanda kutip di form login situs kampus atau aplikasi kantor. Tahan dulu. Tanpa izin, percobaan seperti itu bisa berujung ke masalah hukum, sebaik apa pun niatmu.
+
+## Izin dulu, baru menguji
+
+Aturannya sederhana: uji hanya sistem milikmu sendiri, atau sistem yang pemiliknya sudah memberi izin tertulis. Izin yang baik menyebut ruang lingkupnya, yaitu aplikasi atau alamat mana yang boleh diuji, sampai kapan, dan teknik apa yang dilarang, misalnya membanjiri server dengan request.
+
+Sebagian besar negara punya aturan pidana untuk akses tanpa izin ke sistem komputer. Di Indonesia, mengakses komputer atau sistem elektronik milik orang lain tanpa hak termasuk tindak pidana, awalnya diatur dalam UU ITE dan sekarang juga dalam KUHP baru, dengan ancaman penjara atau denda. Alasan "cuma mencoba" atau "nggak ada data yang diambil" belum tentu menyelamatkanmu.
+
+## Kalau menemukan celah di sistem orang lain
+
+Kadang celah ketemu tanpa dicari. Misalnya, kamu mengganti angka di URL pesananmu dan yang muncul malah pesanan orang lain. Berhenti di situ. Jangan diulang, jangan simpan data yang terlihat, dan jangan mencari tahu seberapa jauh celah itu bisa dipakai. Catat langkah yang membuatnya muncul, lalu laporkan secara privat ke pemiliknya. Banyak situs mencantumkan kontak keamanan di `/.well-known/security.txt`. Beri mereka waktu untuk memperbaiki sebelum kamu menceritakannya ke publik. Kebiasaan ini disebut responsible disclosure.
+
+Perusahaan yang memang ingin diuji orang luar biasanya membuka program bug bounty, lengkap dengan daftar target, aturan main, dan imbalannya. Di luar target yang tertulis, statusnya kembali jadi akses tanpa izin.
+
+## Menyiapkan lab
+
+Semua latihan di situs ini berjalan di komputermu sendiri. Kamu butuh folder latihan, curl, dan Node.js 22.13 atau yang lebih baru, karena bab SQL injection memakai modul `node:sqlite` yang baru bisa dipakai tanpa flag mulai versi itu. Contohnya cuma memakai modul bawaan Node, jadi nggak ada paket yang perlu di-install. Perintahnya ditulis untuk Bash; di Windows, pakai WSL atau Git Bash.
+
+```bash
+mkdir -p ~/lab-keamanan
+cd ~/lab-keamanan
+node --version
+```
+
+Versi di komputermu boleh beda dengan hasil di bawah, asal minimal 22.13.
+
+```text
+v24.18.0
+```
+
+## Server pertama di port 4000
+
+Simpan kode berikut sebagai `server.js` di folder lab. Server ini membalas setiap request dengan method dan URL yang ia terima.
+
+```js title="server.js"
+import http from 'node:http';
+
+const server = http.createServer((req, res) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.end(`Halo dari lab. Kamu meminta ${req.method} ${req.url}\n`);
+});
+
+server.listen(4000, '127.0.0.1', () => {
+  console.log('lab siap:', server.address());
+});
+```
+
+```text
+lab siap: { address: '127.0.0.1', family: 'IPv4', port: 4000 }
+```
+
+Jalankan dengan `node server.js` dan biarkan terminalnya terbuka, lalu kirim request dari terminal kedua. Opsi `-i` membuat curl ikut menampilkan header response.
+
+```bash
+curl -i http://127.0.0.1:4000/halo
+```
+
+```text
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Date: Fri, 11 Dec 2026 13:34:38 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Content-Length: 38
+
+Halo dari lab. Kamu meminta GET /halo
+```
+
+Argumen kedua di `listen` membuat server cuma menerima koneksi dari komputer itu sendiri lewat alamat loopback, dan `address: '127.0.0.1'` di baris siap tadi membuktikannya. Tanpa argumen itu, Node mendengarkan di semua network interface. Server yang sengaja dibuat rentan di bab-bab berikutnya jadi bisa dijangkau perangkat lain di jaringan yang sama, misalnya pengunjung lain di Wi-Fi kafe. Hentikan server dengan Ctrl+C sebelum menjalankan server bab berikutnya, karena sebagian besar memakai port 4000 juga.
+
+<Aside type="caution">
+Jangan menjalankan contoh yang rentan di VPS atau server ber-IP publik, sekalipun sebentar. Bot pemindai menyisir alamat IP publik terus-menerus.
+</Aside>
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Saat meminta agent membuat server latihan, cek baris `listen`-nya dengan `grep -n "listen(" server.js`. Agent sering menulis `listen(3000)` tanpa host, yang artinya server mendengarkan di semua interface. Jangan juga menyuruh agent "mengetes keamanan" situs atau alamat IP yang bukan milikmu, karena request-nya berangkat dari koneksi dan identitasmu.
+</Aside>
+
+## Ringkasan
+
+- Uji hanya sistem milikmu atau sistem dengan izin tertulis yang jelas lingkupnya. Di Indonesia, akses tanpa hak termasuk tindak pidana.
+- Celah yang ketemu tanpa sengaja dilaporkan secara privat tanpa digali lagi. Bug bounty cuma berlaku untuk target yang tertulis.
+- Lab-mu cukup folder latihan, curl, dan Node.js 22.13 ke atas.
+- Server latihan selalu di-bind ke `127.0.0.1` dan dihentikan dengan Ctrl+C setelah dipakai.

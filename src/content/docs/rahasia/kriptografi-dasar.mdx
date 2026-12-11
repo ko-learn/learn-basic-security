@@ -1,0 +1,158 @@
+---
+title: Kriptografi Dasar
+description: Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Header `Authorization: Basic cmFuaTprb3BpLXN1c3UtZ3VsYS1hcmVu` kelihatan seperti hasil enkripsi. Satu baris kode cukup untuk membuktikan sebaliknya.
+
+## Encoding, hashing, dan enkripsi
+
+```js
+console.log(Buffer.from('cmFuaTprb3BpLXN1c3UtZ3VsYS1hcmVu', 'base64').toString());
+```
+
+```text
+rani:kopi-susu-gula-aren
+```
+
+Base64 cuma encoding, cara menulis byte sebagai teks. Nggak ada kunci, dan siapa pun bisa membaliknya, jadi Basic auth baru aman kalau dikirim lewat HTTPS. Hashing mengubah data jadi sidik jari berukuran tetap yang nggak bisa dibalik. Enkripsi bisa dibalik, tapi hanya oleh pemegang kunci.
+
+## SHA-256 untuk integritas
+
+```js
+import { createHash } from 'node:crypto';
+
+const sha256 = (teks) => createHash('sha256').update(teks).digest('hex');
+
+console.log(sha256('katalog: headset 350000'));
+console.log(sha256('katalog: headset 350001'));
+```
+
+```text
+b964cc5c43b4059bcee24e60df6dcbd3565ccfe1ff5fee760c0badd360602c1e
+0aa51095cbfa7ad62c0f3e82f8ddec52453153b2a0386f346c3083ae83deec21
+```
+
+Satu angka berubah, dan hash-nya berubah total. Karena itu hash dipakai untuk mengecek integritas, misalnya mencocokkan checksum file unduhan dengan nilai di halaman rilis. Kelemahannya, siapa pun bisa menghitung SHA-256. Penyerang yang bisa mengganti file juga bisa mengganti hash-nya, jadi hash cuma berguna kalau nilainya didapat lewat jalur yang kamu percaya. Untuk password, SHA-256 terlalu cepat, dan caranya dibahas di bab [Menyimpan Password](../../auth/password/).
+
+## HMAC: hash dengan kunci
+
+Payment gateway mengirim notifikasi "pesanan 17 lunas" ke server toko. Supaya server tahu pesan itu asli, gateway menyertakan tanda tangan HMAC yang dihitung dari body dan kunci rahasia milik berdua.
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+// kunci demo; di aplikasi sungguhan diambil dari process.env
+const KUNCI_WEBHOOK = 'demo-kunci-webhook-lab';
+
+const tandaTangan = (body) => createHmac('sha256', KUNCI_WEBHOOK).update(body).digest('hex');
+
+function verifikasi(body, diterima) {
+  const a = Buffer.from(tandaTangan(body), 'hex');
+  const b = Buffer.from(diterima, 'hex');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+const body = '{"pesanan":17,"status":"lunas","total":590000}';
+const sig = tandaTangan(body);
+console.log('asli         :', verifikasi(body, sig));
+console.log('total diubah :', verifikasi(body.replace('590000', '1000'), sig));
+```
+
+```text
+asli         : true
+total diubah : false
+```
+
+Orang yang mengubah body nggak bisa membuat tanda tangan yang cocok tanpa kunci itu, jadi HMAC membuktikan integritas sekaligus asal pesannya. `timingSafeEqual` membandingkan semua byte tanpa berhenti di perbedaan pertama, sehingga lama waktu respons nggak membocorkan berapa byte yang sudah benar.
+
+## AES-256-GCM
+
+Untuk data yang harus bisa dibaca lagi, misalnya alamat pelanggan, pakai enkripsi. AES-256-GCM butuh kunci 32 byte dan IV 12 byte yang baru untuk setiap pesan, lalu menghasilkan auth tag 16 byte di samping ciphertext.
+
+```js
+import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
+
+const kunci = randomBytes(32); // di aplikasi sungguhan dari secret manager
+
+function enkripsi(teks) {
+  const iv = randomBytes(12); // baru untuk setiap pesan
+  const cipher = createCipheriv('aes-256-gcm', kunci, iv);
+  const data = Buffer.concat([cipher.update(teks, 'utf8'), cipher.final()]);
+  return { iv, data, tag: cipher.getAuthTag() };
+}
+
+function dekripsi({ iv, data, tag }) {
+  const decipher = createDecipheriv('aes-256-gcm', kunci, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+}
+
+const rahasia = enkripsi('alamat Budi: Jl. Flamboyan 12, Malang');
+console.log('panjang iv, tag, data:', rahasia.iv.length, rahasia.tag.length, rahasia.data.length);
+console.log('dekripsi:', dekripsi(rahasia));
+
+rahasia.data[0] ^= 1; // ubah satu bit ciphertext
+try {
+  dekripsi(rahasia);
+} catch (err) {
+  console.log('setelah diubah:', err.message);
+}
+```
+
+```text
+panjang iv, tag, data: 12 16 37
+dekripsi: alamat Budi: Jl. Flamboyan 12, Malang
+setelah diubah: Unsupported state or unable to authenticate data
+```
+
+Panjang ciphertext sama dengan panjang teks aslinya. Saat dekripsi, auth tag dihitung ulang, dan satu bit yang berubah membuat `decipher.final()` melempar error, jadi data yang dirusak nggak pernah diterima diam-diam. IV boleh disimpan terbuka di sebelah ciphertext, asal nggak pernah dipakai dua kali dengan kunci yang sama.
+
+### IV yang dipakai ulang
+
+Program berikut sengaja memakai IV yang sama untuk dua pesan:
+
+```js
+import { randomBytes, createCipheriv } from 'node:crypto';
+
+const kunci = randomBytes(32);
+const iv = randomBytes(12);
+const enkripsi = (teks) => {
+  const cipher = createCipheriv('aes-256-gcm', kunci, iv); // IV yang sama, salah
+  return Buffer.concat([cipher.update(teks, 'utf8'), cipher.final()]);
+};
+
+const pesan1 = 'kode voucher: HEMAT50';
+const c1 = enkripsi(pesan1);
+const c2 = enkripsi('kode voucher: GRATIS1');
+
+// penyerang yang tahu isi pesan1 memulihkan pesan kedua tanpa kunci
+const pulih = Buffer.alloc(c2.length);
+for (let i = 0; i < c2.length; i++) pulih[i] = c1[i] ^ c2[i] ^ pesan1.charCodeAt(i);
+console.log(pulih.toString());
+```
+
+```text
+kode voucher: GRATIS1
+```
+
+Kunci dan IV-nya acak, tapi hasilnya selalu sama. Dengan pasangan kunci dan IV yang sama, GCM menghasilkan keystream yang sama, sehingga XOR dua ciphertext sama dengan XOR dua teks aslinya. IV yang berulang juga membuka jalan untuk memalsukan auth tag.
+
+## Angka acak dan aturan praktis
+
+`Math.random()` dibuat untuk game dan animasi. Keluarannya bisa ditebak oleh orang yang melihat cukup banyak hasilnya, jadi jangan dipakai untuk token, kode OTP, atau kunci. Pakai `crypto.randomBytes()`, `crypto.randomInt()`, atau `crypto.randomUUID()`.
+
+<Aside type="caution">
+Jangan merancang algoritma atau format enkripsi sendiri, sepintar apa pun kelihatannya. Pakai primitive standar dari `node:crypto` atau library yang terawat, dan simpan kuncinya di luar kode seperti secret lain (lihat [Mengelola Secret](../secret-management/)).
+</Aside>
+
+## Ringkasan
+
+- Base64 bisa dibalik siapa pun. Hash memeriksa integritas, dan HMAC menambahkan kunci sehingga asal pesan ikut terbukti.
+- AES-256-GCM mengenkripsi sekaligus mendeteksi perubahan lewat auth tag, dan dekripsi data yang diubah langsung gagal.
+- IV 12 byte harus baru untuk setiap pesan dengan kunci yang sama, karena IV yang berulang membuka isi pesan.
+- Nilai rahasia dibuat dengan `crypto.randomBytes`, algoritmanya standar, dan kuncinya disimpan di luar kode.
