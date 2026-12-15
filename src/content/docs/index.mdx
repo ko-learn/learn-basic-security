@@ -130,64 +130,82 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 
 <div class="home-chapters">
 
-<section>
+<section class="chap">
+<img class="chap__art" src="sections/getting-started.svg" alt="" width="240" height="96" loading="lazy" />
 
 ### Mulai
 
-- [Pola Pikir Keamanan](getting-started/mindset/)  Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.
-- [Lab dan Etika](getting-started/setup-ethics/)  Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.
+<ol class="chap__list">
+<li><a href="getting-started/mindset/" title="Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.">Pola Pikir Keamanan</a><small>3 mnt</small></li>
+<li><a href="getting-started/setup-ethics/" title="Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.">Lab dan Etika</a><small>3 mnt</small></li>
+</ol>
 
 </section>
 
-<section>
+<section class="chap">
+<img class="chap__art" src="sections/web.svg" alt="" width="240" height="96" loading="lazy" />
 
 ### Celah Web
 
-- [Validasi Input](web/input-validation/)  Memeriksa input di server dengan allowlist, normalisasi, dan penolakan yang jelas, lewat endpoint pesanan yang diuji dengan curl.
-- [SQL Injection](web/sql-injection/)  Bagaimana isian login bisa mengubah perintah SQL, dan cara menutupnya dengan parameter, allowlist kolom, serta akun database yang haknya terbatas.
-- [XSS](web/xss/)  Cross-site scripting lewat kolom pencarian, cara meng-escape output sesuai konteks, dan lapis tambahan berupa CSP serta cookie HttpOnly.
-- [CSRF](web/csrf/)  Bagaimana situs lain bisa menyuruh browser pengguna mengubah data di tokomu, dan cara menahannya dengan SameSite, token CSRF, dan pengecekan Origin.
-- [Path Traversal](web/path-traversal/)  Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.
-- [SSRF](web/ssrf/)  Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.
+<ol class="chap__list">
+<li><a href="web/input-validation/" title="Memeriksa input di server dengan allowlist, normalisasi, dan penolakan yang jelas, lewat endpoint pesanan yang diuji dengan curl.">Validasi Input</a><small>3 mnt</small></li>
+<li><a href="web/sql-injection/" title="Bagaimana isian login bisa mengubah perintah SQL, dan cara menutupnya dengan parameter, allowlist kolom, serta akun database yang haknya terbatas.">SQL Injection</a><small>3 mnt</small></li>
+<li><a href="web/xss/" title="Cross-site scripting lewat kolom pencarian, cara meng-escape output sesuai konteks, dan lapis tambahan berupa CSP serta cookie HttpOnly.">XSS</a><small>3 mnt</small></li>
+<li><a href="web/csrf/" title="Bagaimana situs lain bisa menyuruh browser pengguna mengubah data di tokomu, dan cara menahannya dengan SameSite, token CSRF, dan pengecekan Origin.">CSRF</a><small>3 mnt</small></li>
+<li><a href="web/path-traversal/" title="Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.">Path Traversal</a><small>3 mnt</small></li>
+<li><a href="web/ssrf/" title="Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.">SSRF</a><small>3 mnt</small></li>
+</ol>
 
 </section>
 
-<section>
+<section class="chap">
+<img class="chap__art" src="sections/auth.svg" alt="" width="240" height="96" loading="lazy" />
 
 ### Autentikasi
 
-- [Menyimpan Password](auth/password/)  Kenapa password harus disimpan sebagai hash yang lambat dan diberi salt, lengkap dengan contoh scrypt di Node.js.
-- [Session dan Cookie](auth/session-cookie/)  Membuat session id yang acak, memasang flag cookie yang tepat, mengganti id setelah login, dan mematikan sesi saat logout.
-- [Otorisasi dan IDOR](auth/authorization/)  Membedakan autentikasi dan otorisasi, menemukan celah IDOR di endpoint pesanan, lalu menutupnya dengan pengecekan pemilik di server.
-- [Token dan JWT](auth/jwt-tokens/)  Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.
+<ol class="chap__list">
+<li><a href="auth/password/" title="Kenapa password harus disimpan sebagai hash yang lambat dan diberi salt, lengkap dengan contoh scrypt di Node.js.">Menyimpan Password</a><small>3 mnt</small></li>
+<li><a href="auth/session-cookie/" title="Membuat session id yang acak, memasang flag cookie yang tepat, mengganti id setelah login, dan mematikan sesi saat logout.">Session dan Cookie</a><small>3 mnt</small></li>
+<li><a href="auth/authorization/" title="Membedakan autentikasi dan otorisasi, menemukan celah IDOR di endpoint pesanan, lalu menutupnya dengan pengecekan pemilik di server.">Otorisasi dan IDOR</a><small>3 mnt</small></li>
+<li><a href="auth/jwt-tokens/" title="Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.">Token dan JWT</a><small>3 mnt</small></li>
+</ol>
 
 </section>
 
-<section>
+<section class="chap">
+<img class="chap__art" src="sections/secrets.svg" alt="" width="240" height="96" loading="lazy" />
 
 ### Rahasia dan Kriptografi
 
-- [Mengelola Secret](secrets/secret-management/)  Menyimpan API key dan password di luar kode dengan .env, membacanya lewat process.env, dan langkah pertama saat secret terlanjur bocor.
-- [Kriptografi Dasar](secrets/crypto-basics/)  Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.
+<ol class="chap__list">
+<li><a href="secrets/secret-management/" title="Menyimpan API key dan password di luar kode dengan .env, membacanya lewat process.env, dan langkah pertama saat secret terlanjur bocor.">Mengelola Secret</a><small>3 mnt</small></li>
+<li><a href="secrets/crypto-basics/" title="Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.">Kriptografi Dasar</a><small>3 mnt</small></li>
+</ol>
 
 </section>
 
-<section>
+<section class="chap">
+<img class="chap__art" src="sections/infra.svg" alt="" width="240" height="96" loading="lazy" />
 
 ### Infrastruktur
 
-- [Dependency dan Supply Chain](infra/dependency/)  Paket npm berjalan dengan izinmu. Cara mengunci versi, memantau kerentanan, mewaspadai nama paket palsu, dan memeriksa paket sebelum dipasang.
-- [HTTPS dan Header Keamanan](infra/https-headers/)  Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.
-- [Logging dan Rate Limit](infra/logging-rate-limit/)  Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.
+<ol class="chap__list">
+<li><a href="infra/dependency/" title="Paket npm berjalan dengan izinmu. Cara mengunci versi, memantau kerentanan, mewaspadai nama paket palsu, dan memeriksa paket sebelum dipasang.">Dependency dan Supply Chain</a><small>3 mnt</small></li>
+<li><a href="infra/https-headers/" title="Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.">HTTPS dan Header Keamanan</a><small>3 mnt</small></li>
+<li><a href="infra/logging-rate-limit/" title="Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.">Logging dan Rate Limit</a><small>3 mnt</small></li>
+</ol>
 
 </section>
 
-<section>
+<section class="chap">
+<img class="chap__art" src="sections/ai.svg" alt="" width="240" height="96" loading="lazy" />
 
 ### Keamanan AI
 
-- [Prompt Injection](ai/prompt-injection/)  Kenapa LLM nggak bisa memisahkan instruksi dari data, bagaimana teks asing menyusup lewat ulasan atau halaman web, dan cara membatasi dampaknya.
-- [Keamanan AI Agent](ai/agent-security/)  AI agent bekerja dengan izinmu. Risiko yang perlu diwaspadai, contoh kebijakan perintah sederhana, dan cara membatasi ruang gerak agent.
+<ol class="chap__list">
+<li><a href="ai/prompt-injection/" title="Kenapa LLM nggak bisa memisahkan instruksi dari data, bagaimana teks asing menyusup lewat ulasan atau halaman web, dan cara membatasi dampaknya.">Prompt Injection</a><small>3 mnt</small></li>
+<li><a href="ai/agent-security/" title="AI agent bekerja dengan izinmu. Risiko yang perlu diwaspadai, contoh kebijakan perintah sederhana, dan cara membatasi ruang gerak agent.">Keamanan AI Agent</a><small>3 mnt</small></li>
+</ol>
 
 </section>
 
