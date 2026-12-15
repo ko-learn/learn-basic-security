@@ -38,12 +38,20 @@ import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
 	</Card>
 </CardGrid>
 
+<div class="home-split">
+
+<section>
+
 ## Setelah belajar di sini
 
 - Berpikir seperti penyerang untuk menemukan celah sebelum orang lain.
 - Mengenali dan menutup XSS, SQL injection, CSRF, path traversal, dan SSRF.
 - Menyimpan password, session, dan secret dengan cara yang benar.
 - Memahami risiko baru dari aplikasi AI, seperti prompt injection.
+
+</section>
+
+<section>
 
 ## Jalur belajar
 
@@ -59,12 +67,24 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 
 </Steps>
 
+</section>
+
+</div>
+
 ## Semua bab
+
+<div class="home-chapters">
+
+<section>
 
 ### Mulai
 
 - [Pola Pikir Keamanan](getting-started/mindset/): Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.
 - [Lab dan Etika](getting-started/setup-ethics/): Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.
+
+</section>
+
+<section>
 
 ### Celah Web
 
@@ -75,6 +95,10 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 - [Path Traversal](web/path-traversal/): Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.
 - [SSRF](web/ssrf/): Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.
 
+</section>
+
+<section>
+
 ### Autentikasi
 
 - [Menyimpan Password](auth/password/): Kenapa password harus disimpan sebagai hash yang lambat dan diberi salt, lengkap dengan contoh scrypt di Node.js.
@@ -82,10 +106,18 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 - [Otorisasi dan IDOR](auth/authorization/): Membedakan autentikasi dan otorisasi, menemukan celah IDOR di endpoint pesanan, lalu menutupnya dengan pengecekan pemilik di server.
 - [Token dan JWT](auth/jwt-tokens/): Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.
 
+</section>
+
+<section>
+
 ### Rahasia dan Kriptografi
 
 - [Mengelola Secret](secrets/secret-management/): Menyimpan API key dan password di luar kode dengan .env, membacanya lewat process.env, dan langkah pertama saat secret terlanjur bocor.
 - [Kriptografi Dasar](secrets/crypto-basics/): Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.
+
+</section>
+
+<section>
 
 ### Infrastruktur
 
@@ -93,14 +125,30 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 - [HTTPS dan Header Keamanan](infra/https-headers/): Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.
 - [Logging dan Rate Limit](infra/logging-rate-limit/): Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.
 
+</section>
+
+<section>
+
 ### Keamanan AI
 
 - [Prompt Injection](ai/prompt-injection/): Kenapa LLM nggak bisa memisahkan instruksi dari data, bagaimana teks asing menyusup lewat ulasan atau halaman web, dan cara membatasi dampaknya.
 - [Keamanan AI Agent](ai/agent-security/): AI agent bekerja dengan izinmu. Risiko yang perlu diwaspadai, contoh kebijakan perintah sederhana, dan cara membatasi ruang gerak agent.
 
+</section>
+
+</div>
+
+<div class="home-split">
+
+<section>
+
 ## Cara pakai situs ini
 
 Tiap bab biasanya memperlihatkan kode yang punya celah, cara celah itu disalahgunakan, lalu versi yang sudah diperbaiki. Semua contoh berjalan di komputermu sendiri, di folder latihan. Teknik di sini cuma boleh kamu coba pada sistem milikmu atau sistem yang pemiliknya sudah memberi izin tertulis.
+
+</section>
+
+<section>
 
 ## Pertanyaan umum
 
@@ -124,5 +172,9 @@ Sedikit. Contohnya memakai Node.js dengan kode pendek, dan setiap celah ditunjuk
 Ini pondasi, bukan titik akhir. Tujuannya membuat kamu terbiasa menanyakan hal yang tepat saat menulis atau mereview kode.
 
 </details>
+
+</section>
+
+</div>
 
 <LinkCard title="Bab 1: Pola Pikir Keamanan" href="getting-started/mindset/" description="Kenapa celah keamanan muncul, cara menilai risiko, dan prinsip yang dipakai di seluruh materi." />
