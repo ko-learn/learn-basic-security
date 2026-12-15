@@ -26,8 +26,8 @@ Perusahaan yang memang ingin diuji orang luar biasanya membuka program bug bount
 Semua latihan di situs ini berjalan di komputermu sendiri. Kamu butuh folder latihan, curl, dan Node.js 22.13 atau yang lebih baru, karena bab SQL injection memakai modul `node:sqlite` yang baru bisa dipakai tanpa flag mulai versi itu. Contohnya cuma memakai modul bawaan Node, jadi nggak ada paket yang perlu di-install. Perintahnya ditulis untuk Bash; di Windows, pakai WSL atau Git Bash.
 
 ```bash
-mkdir -p ~/lab-keamanan
-cd ~/lab-keamanan
+mkdir -p ~/security-lab
+cd ~/security-lab
 node --version
 ```
 
@@ -46,33 +46,33 @@ import http from 'node:http';
 
 const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-  res.end(`Halo dari lab. Kamu meminta ${req.method} ${req.url}\n`);
+  res.end(`Hello from the lab. You requested ${req.method} ${req.url}\n`);
 });
 
 server.listen(4000, '127.0.0.1', () => {
-  console.log('lab siap:', server.address());
+  console.log('lab ready:', server.address());
 });
 ```
 
 ```text
-lab siap: { address: '127.0.0.1', family: 'IPv4', port: 4000 }
+lab ready: { address: '127.0.0.1', family: 'IPv4', port: 4000 }
 ```
 
 Jalankan dengan `node server.js` dan biarkan terminalnya terbuka, lalu kirim request dari terminal kedua. Opsi `-i` membuat curl ikut menampilkan header response.
 
 ```bash
-curl -i http://127.0.0.1:4000/halo
+curl -i http://127.0.0.1:4000/hello
 ```
 
 ```text
 HTTP/1.1 200 OK
 Content-Type: text/plain; charset=utf-8
-Date: Fri, 11 Dec 2026 13:34:38 GMT
+Date: Tue, 15 Dec 2026 05:54:06 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
-Content-Length: 38
+Content-Length: 45
 
-Halo dari lab. Kamu meminta GET /halo
+Hello from the lab. You requested GET /hello
 ```
 
 Argumen kedua di `listen` membuat server cuma menerima koneksi dari komputer itu sendiri lewat alamat loopback, dan `address: '127.0.0.1'` di baris siap tadi membuktikannya. Tanpa argumen itu, Node mendengarkan di semua network interface. Server yang sengaja dibuat rentan di bab-bab berikutnya jadi bisa dijangkau perangkat lain di jaringan yang sama, misalnya pengunjung lain di Wi-Fi kafe. Hentikan server dengan Ctrl+C sebelum menjalankan server bab berikutnya, karena sebagian besar memakai port 4000 juga.

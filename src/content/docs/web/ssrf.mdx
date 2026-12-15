@@ -14,15 +14,15 @@ Dua server berjalan bersamaan di bab ini. `admin-server.js` mewakili layanan int
 ```js title="admin-server.js"
 import http from 'node:http';
 
-// layanan internal tanpa login, cuma mendengarkan di loopback
+// internal service without login, listening on loopback only
 http.createServer((req, res) => {
   res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify({ pelanggan: ['rani@contoh.test', 'budi@contoh.test'], stokGudang: 128 }) + '\n');
-}).listen(4001, '127.0.0.1', () => console.log('admin internal di http://127.0.0.1:4001'));
+  res.end(JSON.stringify({ customers: ['rani@example.test', 'budi@example.test'], warehouseStock: 128 }) + '\n');
+}).listen(4001, '127.0.0.1', () => console.log('internal admin at http://127.0.0.1:4001'));
 ```
 
 ```text
-admin internal di http://127.0.0.1:4001
+internal admin at http://127.0.0.1:4001
 ```
 
 `preview-server.js` di port 4000 mengambil URL apa pun yang diminta dan mengembalikan 200 karakter pertamanya.
@@ -35,21 +35,21 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   if (url.pathname !== '/preview') {
     res.statusCode = 404;
-    return res.end('tidak ada\n');
+    return res.end('nothing here\n');
   }
   try {
-    const jawaban = await fetch(url.searchParams.get('url'));
-    const isi = await jawaban.text();
-    res.end(`preview (${jawaban.status}): ${isi.slice(0, 200).trimEnd()}\n`);
+    const answer = await fetch(url.searchParams.get('url'));
+    const content = await answer.text();
+    res.end(`preview (${answer.status}): ${content.slice(0, 200).trimEnd()}\n`);
   } catch (err) {
     res.statusCode = 400;
-    res.end(`gagal mengambil URL: ${err.message}\n`);
+    res.end(`failed to fetch URL: ${err.message}\n`);
   }
-}).listen(4000, '127.0.0.1', () => console.log('preview siap di http://127.0.0.1:4000'));
+}).listen(4000, '127.0.0.1', () => console.log('preview ready at http://127.0.0.1:4000'));
 ```
 
 ```text
-preview siap di http://127.0.0.1:4000
+preview ready at http://127.0.0.1:4000
 ```
 
 ## Server yang disuruh membuka pintu belakang
@@ -61,7 +61,7 @@ curl --get --data-urlencode 'url=http://127.0.0.1:4001/' http://127.0.0.1:4000/p
 ```
 
 ```text
-preview (200): {"pelanggan":["rani@contoh.test","budi@contoh.test"],"stokGudang":128}
+preview (200): {"customers":["rani@example.test","budi@example.test"],"warehouseStock":128}
 ```
 
 Di lab, port 4001 sebenarnya bisa kamu buka langsung karena semuanya ada di laptopmu. Di server sungguhan, layanan seperti ini tersembunyi di balik firewall atau cuma mendengarkan di loopback, dan satu-satunya jalan ke sana justru lewat fitur preview. Di cloud, sasaran klasiknya alamat metadata `169.254.169.254`, yang di banyak penyedia cloud melayani informasi instance, kadang termasuk kredensial sementara.
@@ -71,25 +71,25 @@ Di lab, port 4001 sebenarnya bisa kamu buka langsung karena semuanya ada di lapt
 Reaksi pertama biasanya memblokir teks `localhost` dan `127.0.0.1` di URL. Cek seperti itu gampang dilewati, karena satu alamat punya banyak cara penulisan:
 
 ```js
-const kelihatanAman = (input) => !/localhost|127\.0\.0\.1/.test(input);
+const looksSafe = (input) => !/localhost|127\.0\.0\.1/.test(input);
 
-const percobaan = [
+const attempts = [
   'http://127.0.0.1:4001/',
   'http://127.1:4001/',
   'http://2130706433:4001/',
   'http://[::1]:4001/',
 ];
-for (const input of percobaan) {
-  const status = kelihatanAman(input) ? 'lolos  ' : 'ditolak';
+for (const input of attempts) {
+  const status = looksSafe(input) ? 'passed ' : 'rejected';
   console.log(status, input.padEnd(24), '->', new URL(input).hostname);
 }
 ```
 
 ```text
-ditolak http://127.0.0.1:4001/   -> 127.0.0.1
-lolos   http://127.1:4001/       -> 127.0.0.1
-lolos   http://2130706433:4001/  -> 127.0.0.1
-lolos   http://[::1]:4001/       -> [::1]
+rejected http://127.0.0.1:4001/   -> 127.0.0.1
+passed  http://127.1:4001/       -> 127.0.0.1
+passed  http://2130706433:4001/  -> 127.0.0.1
+passed  http://[::1]:4001/       -> [::1]
 ```
 
 Parser URL, termasuk yang dipakai `fetch`, mengubah `127.1` dan angka desimal `2130706433` jadi `127.0.0.1`. Alamat `[::1]` menunjuk loopback lewat IPv6, dan nama domain biasa pun bisa diarahkan DNS-nya ke `127.0.0.1`. Jadi yang dicek harus alamat IP tujuannya, setelah nama host di-resolve.
@@ -103,28 +103,28 @@ import http from 'node:http';
 import net from 'node:net';
 import { lookup } from 'node:dns/promises';
 
-const TERLARANG = new net.BlockList();
-TERLARANG.addSubnet('0.0.0.0', 8);
-TERLARANG.addSubnet('10.0.0.0', 8); // privat
-TERLARANG.addSubnet('100.64.0.0', 10); // shared address space (CGNAT)
-TERLARANG.addSubnet('127.0.0.0', 8); // loopback
-TERLARANG.addSubnet('169.254.0.0', 16); // link-local, termasuk metadata cloud
-TERLARANG.addSubnet('172.16.0.0', 12); // privat
-TERLARANG.addSubnet('192.168.0.0', 16); // privat
-TERLARANG.addSubnet('::1', 128, 'ipv6'); // loopback IPv6
-TERLARANG.addSubnet('fc00::', 7, 'ipv6'); // privat IPv6
-TERLARANG.addSubnet('fe80::', 10, 'ipv6'); // link-local IPv6
+const FORBIDDEN = new net.BlockList();
+FORBIDDEN.addSubnet('0.0.0.0', 8);
+FORBIDDEN.addSubnet('10.0.0.0', 8); // private
+FORBIDDEN.addSubnet('100.64.0.0', 10); // shared address space (CGNAT)
+FORBIDDEN.addSubnet('127.0.0.0', 8); // loopback
+FORBIDDEN.addSubnet('169.254.0.0', 16); // link-local, including cloud metadata
+FORBIDDEN.addSubnet('172.16.0.0', 12); // private
+FORBIDDEN.addSubnet('192.168.0.0', 16); // private
+FORBIDDEN.addSubnet('::1', 128, 'ipv6'); // IPv6 loopback
+FORBIDDEN.addSubnet('fc00::', 7, 'ipv6'); // private IPv6
+FORBIDDEN.addSubnet('fe80::', 10, 'ipv6'); // link-local IPv6
 
-async function cekTujuan(input) {
+async function checkTarget(input) {
   const url = new URL(input);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`protokol ${url.protocol} tidak didukung`);
+    throw new Error(`protocol ${url.protocol} is not supported`);
   }
-  // hostname IPv6 ditulis dengan kurung siku, misalnya [::1]
+  // an IPv6 hostname is written in square brackets, for example [::1]
   const host = url.hostname.replace(/^\[(.*)\]$/, '$1');
   for (const { address, family } of await lookup(host, { all: true })) {
-    if (TERLARANG.check(address, family === 6 ? 'ipv6' : 'ipv4')) {
-      throw new Error(`${address} termasuk alamat internal`);
+    if (FORBIDDEN.check(address, family === 6 ? 'ipv6' : 'ipv4')) {
+      throw new Error(`${address} is an internal address`);
     }
   }
   return url;
@@ -135,25 +135,25 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   if (url.pathname !== '/preview') {
     res.statusCode = 404;
-    return res.end('tidak ada\n');
+    return res.end('nothing here\n');
   }
   try {
-    const tujuan = await cekTujuan(url.searchParams.get('url'));
-    const jawaban = await fetch(tujuan, { redirect: 'manual' });
-    if (jawaban.status >= 300 && jawaban.status < 400) {
-      throw new Error('redirect tidak diikuti');
+    const target = await checkTarget(url.searchParams.get('url'));
+    const answer = await fetch(target, { redirect: 'manual' });
+    if (answer.status >= 300 && answer.status < 400) {
+      throw new Error('redirect not followed');
     }
-    const isi = await jawaban.text();
-    res.end(`preview (${jawaban.status}): ${isi.slice(0, 200).trimEnd()}\n`);
+    const content = await answer.text();
+    res.end(`preview (${answer.status}): ${content.slice(0, 200).trimEnd()}\n`);
   } catch (err) {
     res.statusCode = 400;
-    res.end(`ditolak: ${err.message}\n`);
+    res.end(`rejected: ${err.message}\n`);
   }
-}).listen(4000, '127.0.0.1', () => console.log('preview siap di http://127.0.0.1:4000'));
+}).listen(4000, '127.0.0.1', () => console.log('preview ready at http://127.0.0.1:4000'));
 ```
 
 ```text
-preview siap di http://127.0.0.1:4000
+preview ready at http://127.0.0.1:4000
 ```
 
 ```bash
@@ -163,12 +163,12 @@ curl --get --data-urlencode 'url=http://[::1]:4001/' http://127.0.0.1:4000/previ
 ```
 
 ```text
-ditolak: 127.0.0.1 termasuk alamat internal
-ditolak: 127.0.0.1 termasuk alamat internal
-ditolak: ::1 termasuk alamat internal
+rejected: 127.0.0.1 is an internal address
+rejected: 127.0.0.1 is an internal address
+rejected: ::1 is an internal address
 ```
 
-Opsi `redirect: 'manual'` membuat `fetch` berhenti di response 3xx. Tanpa opsi itu, `fetch` mengikuti redirect secara otomatis, dan situs yang lolos pengecekan bisa membalas dengan redirect ke `http://127.0.0.1:4001/`. Kalau redirect memang perlu diikuti, jalankan `cekTujuan` lagi untuk setiap tujuan barunya.
+Opsi `redirect: 'manual'` membuat `fetch` berhenti di response 3xx. Tanpa opsi itu, `fetch` mengikuti redirect secara otomatis, dan situs yang lolos pengecekan bisa membalas dengan redirect ke `http://127.0.0.1:4001/`. Kalau redirect memang perlu diikuti, jalankan `checkTarget` lagi untuk setiap tujuan barunya.
 
 ## Allowlist dan isolasi
 

@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Rani membuka detail pesanannya di `/pesanan/1`, lalu iseng mengganti angkanya jadi 2. Kalau yang muncul alamat rumah Budi, toko itu punya celah dari kategori yang menempati urutan pertama OWASP Top 10 sejak edisi 2021: Broken Access Control.
+Rani membuka detail pesanannya di `/orders/1`, lalu iseng mengganti angkanya jadi 2. Kalau yang muncul alamat rumah Budi, toko itu punya celah dari kategori yang menempati urutan pertama OWASP Top 10 sejak edisi 2021: Broken Access Control.
 
 ## Dua pertanyaan yang berbeda
 
@@ -15,57 +15,57 @@ Autentikasi menjawab "kamu siapa?" lewat password, session, atau token. Setelah 
 
 ## Server yang percaya pada angka di URL
 
-Di toko contoh ini, tiap user dikenali dari token di header `Authorization`. Endpoint `/pesanan/:id` mengecek token, lalu langsung mengembalikan pesanan yang diminta:
+Di toko contoh ini, tiap user dikenali dari token di header `Authorization`. Endpoint `/orders/:id` mengecek token, lalu langsung mengembalikan pesanan yang diminta:
 
 ```js title="server.js"
 import { createServer } from 'node:http';
 
-// token demo; di aplikasi sungguhan ini session id atau JWT
-const pengguna = new Map([
-  ['token-rani', { nama: 'rani', role: 'pelanggan' }],
-  ['token-budi', { nama: 'budi', role: 'pelanggan' }],
-  ['token-sari', { nama: 'sari', role: 'admin' }],
+// demo tokens; in a real app these are session ids or JWTs
+const users = new Map([
+  ['token-rani', { name: 'rani', role: 'customer' }],
+  ['token-budi', { name: 'budi', role: 'customer' }],
+  ['token-sari', { name: 'sari', role: 'admin' }],
 ]);
 
-const pesanan = new Map([
-  [1, { id: 1, pemilik: 'rani', barang: 'Headset', alamat: 'Jl. Kenanga 3, Bogor' }],
-  [2, { id: 2, pemilik: 'budi', barang: 'Mouse x2', alamat: 'Jl. Flamboyan 12, Malang' }],
+const order = new Map([
+  [1, { id: 1, owner: 'rani', item: 'Headset', address: '3 Kenanga St., Bogor' }],
+  [2, { id: 2, owner: 'budi', item: 'Mouse x2', address: '12 Flamboyan St., Malang' }],
 ]);
 
-function kirim(res, status, isi) {
+function send(res, status, content) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify(isi));
+  res.end(JSON.stringify(content));
 }
 
 createServer((req, res) => {
-  const user = pengguna.get((req.headers.authorization ?? '').replace('Bearer ', ''));
-  if (!user) return kirim(res, 401, { error: 'login dulu' });
+  const user = users.get((req.headers.authorization ?? '').replace('Bearer ', ''));
+  if (!user) return send(res, 401, { error: 'log in first' });
 
-  const cocok = req.url.match(/^\/pesanan\/(\d+)$/);
-  if (req.method === 'GET' && cocok) {
-    const data = pesanan.get(Number(cocok[1]));
-    if (!data) return kirim(res, 404, { error: 'pesanan nggak ditemukan' });
-    return kirim(res, 200, data); // celah: pemiliknya nggak dicek
+  const match = req.url.match(/^\/orders\/(\d+)$/);
+  if (req.method === 'GET' && match) {
+    const data = order.get(Number(match[1]));
+    if (!data) return send(res, 404, { error: 'order not found' });
+    return send(res, 200, data); // flaw: the owner is never checked
   }
-  kirim(res, 404, { error: 'nggak ditemukan' });
-}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+  send(res, 404, { error: 'not found' });
+}).listen(4000, '127.0.0.1', () => console.log('shop ready at http://127.0.0.1:4000'));
 ```
 
 ```text
-toko siap di http://127.0.0.1:4000
+shop ready at http://127.0.0.1:4000
 ```
 
 Opsi `-w` di curl menambahkan status code di ujung output:
 
 ```bash
-curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/pesanan/1
-curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/pesanan/2
+curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/orders/1
+curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/orders/2
 ```
 
 ```text
-{"id":1,"pemilik":"rani","barang":"Headset","alamat":"Jl. Kenanga 3, Bogor"} (200)
-{"id":2,"pemilik":"budi","barang":"Mouse x2","alamat":"Jl. Flamboyan 12, Malang"} (200)
+{"id":1,"owner":"rani","item":"Headset","address":"3 Kenanga St., Bogor"} (200)
+{"id":2,"owner":"budi","item":"Mouse x2","address":"12 Flamboyan St., Malang"} (200)
 ```
 
 Token Rani sah, jadi server menganggap semuanya beres, padahal baris kedua berisi alamat Budi. Pola ini punya nama sendiri, **IDOR** (Insecure Direct Object Reference): server memakai id dari request untuk mengambil objek tanpa mengecek hak akses. Id yang berurutan membuatnya makin gampang, karena tebakan berikutnya cukup ditambah satu.
@@ -77,88 +77,88 @@ Perbaikannya berupa aturan yang menjawab "bolehkah user ini melihat pesanan ini?
 ```js title="server.js"
 import { createServer } from 'node:http';
 
-const pengguna = new Map([
-  ['token-rani', { nama: 'rani', role: 'pelanggan' }],
-  ['token-budi', { nama: 'budi', role: 'pelanggan' }],
-  ['token-sari', { nama: 'sari', role: 'admin' }],
+const users = new Map([
+  ['token-rani', { name: 'rani', role: 'customer' }],
+  ['token-budi', { name: 'budi', role: 'customer' }],
+  ['token-sari', { name: 'sari', role: 'admin' }],
 ]);
 
-const pesanan = new Map([
-  [1, { id: 1, pemilik: 'rani', barang: 'Headset', alamat: 'Jl. Kenanga 3, Bogor' }],
-  [2, { id: 2, pemilik: 'budi', barang: 'Mouse x2', alamat: 'Jl. Flamboyan 12, Malang' }],
+const order = new Map([
+  [1, { id: 1, owner: 'rani', item: 'Headset', address: '3 Kenanga St., Bogor' }],
+  [2, { id: 2, owner: 'budi', item: 'Mouse x2', address: '12 Flamboyan St., Malang' }],
 ]);
 
-// tiap aturan cuma mengembalikan true untuk kondisi yang jelas diizinkan
-const boleh = {
-  lihatPesanan: (user, data) => data.pemilik === user.nama || user.role === 'admin',
-  lihatSemuaPesanan: (user) => user.role === 'admin',
+// each rule returns true only for clearly permitted conditions
+const can = {
+  viewOrder: (user, data) => data.owner === user.name || user.role === 'admin',
+  viewAllOrders: (user) => user.role === 'admin',
 };
 
-function kirim(res, status, isi) {
+function send(res, status, content) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify(isi));
+  res.end(JSON.stringify(content));
 }
 
 createServer((req, res) => {
-  const user = pengguna.get((req.headers.authorization ?? '').replace('Bearer ', ''));
-  if (!user) return kirim(res, 401, { error: 'login dulu' });
+  const user = users.get((req.headers.authorization ?? '').replace('Bearer ', ''));
+  if (!user) return send(res, 401, { error: 'log in first' });
 
-  const cocok = req.url.match(/^\/pesanan\/(\d+)$/);
-  if (req.method === 'GET' && cocok) {
-    const data = pesanan.get(Number(cocok[1]));
-    // pesanan milik orang lain dijawab sama persis dengan pesanan yang nggak ada
-    if (!data || !boleh.lihatPesanan(user, data)) return kirim(res, 404, { error: 'pesanan nggak ditemukan' });
-    return kirim(res, 200, data);
+  const match = req.url.match(/^\/orders\/(\d+)$/);
+  if (req.method === 'GET' && match) {
+    const data = order.get(Number(match[1]));
+    // someone else's order gets exactly the same answer as an order that does not exist
+    if (!data || !can.viewOrder(user, data)) return send(res, 404, { error: 'order not found' });
+    return send(res, 200, data);
   }
-  if (req.method === 'GET' && req.url === '/admin/pesanan') {
-    if (!boleh.lihatSemuaPesanan(user)) return kirim(res, 403, { error: 'khusus admin' });
-    return kirim(res, 200, [...pesanan.keys()]);
+  if (req.method === 'GET' && req.url === '/admin/orders') {
+    if (!can.viewAllOrders(user)) return send(res, 403, { error: 'admins only' });
+    return send(res, 200, [...order.keys()]);
   }
-  kirim(res, 404, { error: 'nggak ditemukan' });
-}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+  send(res, 404, { error: 'not found' });
+}).listen(4000, '127.0.0.1', () => console.log('shop ready at http://127.0.0.1:4000'));
 ```
 
 ```text
-toko siap di http://127.0.0.1:4000
+shop ready at http://127.0.0.1:4000
 ```
 
 Request yang sama diulang dengan token Rani dan Budi, ditambah satu id yang memang nggak ada:
 
 ```bash
 for token in token-rani token-budi; do
-  curl -w ' (%{http_code})\n' -H "Authorization: Bearer $token" http://127.0.0.1:4000/pesanan/2
+  curl -w ' (%{http_code})\n' -H "Authorization: Bearer $token" http://127.0.0.1:4000/orders/2
 done
-curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/pesanan/99
+curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/orders/99
 ```
 
 ```text
-{"error":"pesanan nggak ditemukan"} (404)
-{"id":2,"pemilik":"budi","barang":"Mouse x2","alamat":"Jl. Flamboyan 12, Malang"} (200)
-{"error":"pesanan nggak ditemukan"} (404)
+{"error":"order not found"} (404)
+{"id":2,"owner":"budi","item":"Mouse x2","address":"12 Flamboyan St., Malang"} (200)
+{"error":"order not found"} (404)
 ```
 
-Budi masih bisa membuka pesanannya sendiri. Kalau data diambil dari database, pengecekan yang sama biasanya masuk ke query-nya, misalnya `WHERE id = ? AND pemilik = ?`, supaya data orang lain nggak pernah terbaca sejak awal.
+Budi masih bisa membuka pesanannya sendiri. Kalau data diambil dari database, pengecekan yang sama biasanya masuk ke query-nya, misalnya `WHERE id = ? AND owner = ?`, supaya data orang lain nggak pernah terbaca sejak awal.
 
 ## 404 atau 403
 
 Rani mendapat 404 untuk pesanan Budi, sama persis dengan jawaban untuk pesanan nomor 99. Kalau server menjawab 403, Rani jadi tahu bahwa pesanan nomor 2 ada, dan dengan mencoba nomor-nomor lain dia bisa menghitung berapa banyak pesanan yang masuk ke toko. Untuk halaman yang keberadaannya memang bukan rahasia, seperti halaman admin, 403 lebih jujur dan memudahkan debugging:
 
 ```bash
-curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/admin/pesanan
-curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-sari' http://127.0.0.1:4000/admin/pesanan
+curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/admin/orders
+curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-sari' http://127.0.0.1:4000/admin/orders
 ```
 
 ```text
-{"error":"khusus admin"} (403)
+{"error":"admins only"} (403)
 [1,2] (200)
 ```
 
-Menyembunyikan tombol "Admin" dari menu Rani cuma mengubah tampilan. Rani tetap bisa memanggil `/admin/pesanan` langsung seperti curl di atas, jadi keputusan boleh atau nggaknya harus diambil di server.
+Menyembunyikan tombol "Admin" dari menu Rani cuma mengubah tampilan. Rani tetap bisa memanggil `/admin/orders` langsung seperti curl di atas, jadi keputusan boleh atau nggaknya harus diambil di server.
 
 <Aside type="tip" title="Kalau dikerjakan AI agent">
 - Untuk tiap route baru di `git diff`, tanyakan user mana yang boleh memanggilnya, lalu pastikan jawabannya tertulis sebagai pengecekan di handler, bukan di komponen UI.
-- Panggil endpoint itu dengan token user lain, misalnya `curl -H 'Authorization: Bearer token-budi' http://127.0.0.1:4000/pesanan/1`. Hasilnya harus 404 atau 403, bukan data Rani.
+- Panggil endpoint itu dengan token user lain, misalnya `curl -H 'Authorization: Bearer token-budi' http://127.0.0.1:4000/orders/1`. Hasilnya harus 404 atau 403, bukan data Rani.
 - Cari query yang mengambil data hanya dari id di URL, seperti `WHERE id = ?` tanpa syarat pemilik.
 </Aside>
 

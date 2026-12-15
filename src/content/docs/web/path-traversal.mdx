@@ -7,154 +7,154 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Toko menyediakan katalog yang bisa diunduh, dan nama file-nya diambil dari URL: `/unduh?file=katalog.txt`. Kelihatannya sepele, sampai ada yang meminta file bernama `../rahasia.txt`.
+Toko menyediakan katalog yang bisa diunduh, dan nama file-nya diambil dari URL: `/download?file=catalog.txt`. Kelihatannya sepele, sampai ada yang meminta file bernama `../secret.txt`.
 
 ## Endpoint unduhan yang menyambung nama file
 
-Siapkan folder `toko` berisi file yang boleh diunduh, satu folder arsip lama di sebelahnya, dan satu file rahasia yang seharusnya nggak pernah keluar.
+Siapkan folder `shop` berisi file yang boleh diunduh, satu folder arsip lama di sebelahnya, dan satu file rahasia yang seharusnya nggak pernah keluar.
 
 ```bash
-mkdir -p toko/unduhan toko/unduhan-lama
-cd toko
-echo 'Katalog: headset, mouse, keyboard' > unduhan/katalog.txt
-echo 'Arsip promo lama' > unduhan-lama/arsip.txt
-echo 'DB_PASSWORD=contoh-rahasia-lab' > rahasia.txt
+mkdir -p shop/downloads shop/old-downloads
+cd shop
+echo 'Catalog: headset, mouse, keyboard' > downloads/catalog.txt
+echo 'Old promo archive' > old-downloads/archive.txt
+echo 'DB_PASSWORD=sample-secret-lab' > secret.txt
 find . -type f | sort
 ```
 
 ```text
-./rahasia.txt
-./unduhan-lama/arsip.txt
-./unduhan/katalog.txt
+./downloads/catalog.txt
+./old-downloads/archive.txt
+./secret.txt
 ```
 
-Server berikut menggabungkan folder `unduhan` dengan nama file dari query string.
+Server berikut menggabungkan folder `downloads` dengan nama file dari query string.
 
 ```js title="server.js"
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const FOLDER = path.join(import.meta.dirname, 'unduhan');
+const FOLDER = path.join(import.meta.dirname, 'downloads');
 
 http.createServer(async (req, res) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   const url = new URL(req.url, 'http://127.0.0.1');
-  if (url.pathname !== '/unduh') {
+  if (url.pathname !== '/download') {
     res.statusCode = 404;
-    return res.end(`tidak ada: ${req.url}\n`);
+    return res.end(`not found: ${req.url}\n`);
   }
-  const nama = url.searchParams.get('file') ?? '';
+  const name = url.searchParams.get('file') ?? '';
   try {
-    res.end(await readFile(path.join(FOLDER, nama)));
+    res.end(await readFile(path.join(FOLDER, name)));
   } catch {
     res.statusCode = 404;
-    res.end('file tidak ditemukan\n');
+    res.end('file not found\n');
   }
-}).listen(4000, '127.0.0.1', () => console.log('unduhan siap di http://127.0.0.1:4000/unduh'));
+}).listen(4000, '127.0.0.1', () => console.log('downloads ready di http://127.0.0.1:4000/download'));
 ```
 
 ```text
-unduhan siap di http://127.0.0.1:4000/unduh
+downloads ready di http://127.0.0.1:4000/download
 ```
 
 ```bash
-curl 'http://127.0.0.1:4000/unduh?file=katalog.txt'
-curl 'http://127.0.0.1:4000/unduh?file=../rahasia.txt'
+curl 'http://127.0.0.1:4000/download?file=catalog.txt'
+curl 'http://127.0.0.1:4000/download?file=../secret.txt'
 ```
 
 ```text
-Katalog: headset, mouse, keyboard
-DB_PASSWORD=contoh-rahasia-lab
+Catalog: headset, mouse, keyboard
+DB_PASSWORD=sample-secret-lab
 ```
 
-`path.join` menggabungkan `unduhan` dengan `../rahasia.txt`, lalu `..` membawanya naik satu folder ke `toko`. Dengan `../` yang lebih banyak, request yang sama bisa mencapai file apa pun yang boleh dibaca proses Node, misalnya file konfigurasi atau `.env`.
+`path.join` menggabungkan `downloads` dengan `../secret.txt`, lalu `..` membawanya naik satu folder ke `shop`. Dengan `../` yang lebih banyak, request yang sama bisa mencapai file apa pun yang boleh dibaca proses Node, misalnya file konfigurasi atau `.env`.
 
 ## curl merapikan path, tapi nggak menyentuh query
 
 Saat menguji celah ini di server sendiri, ada jebakan kecil. curl dan browser merapikan `../` di bagian path URL sebelum request dikirim. Respons 404 server ini menampilkan URL yang benar-benar diterimanya:
 
 ```bash
-curl http://127.0.0.1:4000/unduhan/../rahasia.txt
-curl --path-as-is http://127.0.0.1:4000/unduhan/../rahasia.txt
+curl http://127.0.0.1:4000/downloads/../secret.txt
+curl --path-as-is http://127.0.0.1:4000/downloads/../secret.txt
 ```
 
 ```text
-tidak ada: /rahasia.txt
-tidak ada: /unduhan/../rahasia.txt
+not found: /secret.txt
+not found: /downloads/../secret.txt
 ```
 
-Tanpa `--path-as-is`, server cuma menerima `/rahasia.txt`, dan kamu bisa salah menyimpulkan bahwa server yang menyajikan file dari path URL sudah aman. Penyerang memakai tool yang mengirim byte persis seperti maunya, jadi uji juga dengan opsi itu. Nilai di query string nggak ikut dirapikan, karena itu `?file=../rahasia.txt` tadi sampai ke server apa adanya.
+Tanpa `--path-as-is`, server cuma menerima `/secret.txt`, dan kamu bisa salah menyimpulkan bahwa server yang menyajikan file dari path URL sudah aman. Penyerang memakai tool yang mengirim byte persis seperti maunya, jadi uji juga dengan opsi itu. Nilai di query string nggak ikut dirapikan, karena itu `?file=../secret.txt` tadi sampai ke server apa adanya.
 
 ## Perbaikan: resolve, lalu cek awalannya
 
-`path.resolve` menghitung path absolut dan menghabiskan semua `..`. Path absolut seperti `/etc/passwd` bahkan menggantikan folder dasarnya. Setelah itu tinggal dicek apakah hasilnya masih berada di dalam folder `unduhan`. Program berikut membandingkan dua cara mengecek awalan:
+`path.resolve` menghitung path absolut dan menghabiskan semua `..`. Path absolut seperti `/etc/passwd` bahkan menggantikan folder dasarnya. Setelah itu tinggal dicek apakah hasilnya masih berada di dalam folder `downloads`. Program berikut membandingkan dua cara mengecek awalan:
 
 ```js
 import path from 'node:path';
 
-const FOLDER = path.resolve('unduhan');
-console.log('nama file'.padEnd(27), 'tanpa sep', 'dengan sep');
-for (const nama of ['katalog.txt', '../rahasia.txt', '../unduhan-lama/arsip.txt', '/etc/passwd']) {
-  const lengkap = path.resolve(FOLDER, nama);
-  const tanpaSep = lengkap.startsWith(FOLDER);
-  const denganSep = lengkap.startsWith(FOLDER + path.sep);
-  console.log(nama.padEnd(27), String(tanpaSep).padEnd(9), denganSep);
+const FOLDER = path.resolve('downloads');
+console.log('file name'.padEnd(27), 'without sep', 'with sep');
+for (const name of ['catalog.txt', '../secret.txt', '../old-downloads/archive.txt', '/etc/passwd']) {
+  const full = path.resolve(FOLDER, name);
+  const withoutSep = full.startsWith(FOLDER);
+  const withSep = full.startsWith(FOLDER + path.sep);
+  console.log(name.padEnd(27), String(withoutSep).padEnd(9), withSep);
 }
 ```
 
 ```text
-nama file                   tanpa sep dengan sep
-katalog.txt                 true      true
-../rahasia.txt              false     false
-../unduhan-lama/arsip.txt   true      false
+file name                   without sep with sep
+catalog.txt                 true      true
+../secret.txt               false     false
+../old-downloads/archive.txt false     false
 /etc/passwd                 false     false
 ```
 
-Baris ketiga menunjukkan kenapa `path.sep` wajib ikut. Path `toko/unduhan-lama/arsip.txt` juga diawali teks `toko/unduhan`, padahal letaknya di folder lain. Versi server yang sudah diperbaiki:
+Baris ketiga menunjukkan kenapa `path.sep` wajib ikut. Path `shop/old-downloads/archive.txt` juga diawali teks `shop/downloads`, padahal letaknya di folder lain. Versi server yang sudah diperbaiki:
 
 ```js title="server.js"
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const FOLDER = path.resolve(import.meta.dirname, 'unduhan');
+const FOLDER = path.resolve(import.meta.dirname, 'downloads');
 
 http.createServer(async (req, res) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   const url = new URL(req.url, 'http://127.0.0.1');
-  if (url.pathname !== '/unduh') {
+  if (url.pathname !== '/download') {
     res.statusCode = 404;
-    return res.end('tidak ada\n');
+    return res.end('nothing here\n');
   }
-  const lengkap = path.resolve(FOLDER, url.searchParams.get('file') ?? '');
-  if (!lengkap.startsWith(FOLDER + path.sep)) {
+  const full = path.resolve(FOLDER, url.searchParams.get('file') ?? '');
+  if (!full.startsWith(FOLDER + path.sep)) {
     res.statusCode = 403;
-    return res.end('nama file ditolak\n');
+    return res.end('file name rejected\n');
   }
   try {
-    res.end(await readFile(lengkap));
+    res.end(await readFile(full));
   } catch {
     res.statusCode = 404;
-    res.end('file tidak ditemukan\n');
+    res.end('file not found\n');
   }
-}).listen(4000, '127.0.0.1', () => console.log('unduhan siap di http://127.0.0.1:4000/unduh'));
+}).listen(4000, '127.0.0.1', () => console.log('downloads ready di http://127.0.0.1:4000/download'));
 ```
 
 ```text
-unduhan siap di http://127.0.0.1:4000/unduh
+downloads ready di http://127.0.0.1:4000/download
 ```
 
 ```bash
-curl 'http://127.0.0.1:4000/unduh?file=katalog.txt'
-curl 'http://127.0.0.1:4000/unduh?file=../rahasia.txt'
-curl 'http://127.0.0.1:4000/unduh?file=../unduhan-lama/arsip.txt'
+curl 'http://127.0.0.1:4000/download?file=catalog.txt'
+curl 'http://127.0.0.1:4000/download?file=../secret.txt'
+curl 'http://127.0.0.1:4000/download?file=../old-downloads/archive.txt'
 ```
 
 ```text
-Katalog: headset, mouse, keyboard
-nama file ditolak
-nama file ditolak
+Catalog: headset, mouse, keyboard
+file name rejected
+file name rejected
 ```
 
 Pengecekan dilakukan setelah `searchParams` men-decode nilainya, jadi `%2e%2e%2f` yang dikirim penyerang sudah berubah jadi `../` sebelum diperiksa.
@@ -165,25 +165,25 @@ Pengecekan ini bekerja di level teks path. Kalau di dalam folder unduhan bisa ad
 
 ## Allowlist file dan zip slip
 
-Kalau daftar file-nya tetap, cara paling aman justru nggak menerima nama file sama sekali. URL cukup membawa id, misalnya `/unduh?id=katalog`, dan server memetakannya ke nama file yang ia tentukan sendiri.
+Kalau daftar file-nya tetap, cara paling aman justru nggak menerima nama file sama sekali. URL cukup membawa id, misalnya `/download?id=catalog`, dan server memetakannya ke nama file yang ia tentukan sendiri.
 
 ```js
-const FILE_UNDUHAN = new Map([
-  ['katalog', 'katalog.txt'],
-  ['garansi', 'kartu-garansi.pdf'],
+const DOWNLOAD_FILES = new Map([
+  ['catalog', 'catalog.txt'],
+  ['warranty', 'warranty-card.pdf'],
 ]);
 
-for (const id of ['katalog', '../rahasia.txt']) {
-  console.log(id, '->', FILE_UNDUHAN.get(id) ?? 'ditolak');
+for (const id of ['catalog', '../secret.txt']) {
+  console.log(id, '->', DOWNLOAD_FILES.get(id) ?? 'rejected');
 }
 ```
 
 ```text
-katalog -> katalog.txt
-../rahasia.txt -> ditolak
+catalog -> catalog.txt
+../secret.txt -> rejected
 ```
 
-Pola yang sama muncul saat mengekstrak arsip. Nama entri di dalam file zip ditentukan oleh pembuat arsipnya, dan bisa berisi `../../` atau path absolut. Kode ekstraksi yang menulis setiap entri ke `path.join(tujuan, entri)` tanpa pengecekan bisa menimpa file di luar folder tujuan (zip slip). Obatnya sama: resolve path tiap entri dan cek awalannya sebelum menulis.
+Pola yang sama muncul saat mengekstrak arsip. Nama entri di dalam file zip ditentukan oleh pembuat arsipnya, dan bisa berisi `../../` atau path absolut. Kode ekstraksi yang menulis setiap entri ke `path.join(target, entri)` tanpa pengecekan bisa menimpa file di luar folder tujuan (zip slip). Obatnya sama: resolve path tiap entri dan cek awalannya sebelum menulis.
 
 ## Ringkasan
 

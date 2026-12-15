@@ -20,70 +20,70 @@ Server berikut menerima pesanan dalam bentuk JSON. Tiap field dicek, dan semua k
 ```js title="server.js"
 import http from 'node:http';
 
-const PRODUK = new Set(['headset', 'mouse', 'keyboard']);
-const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/;
-let nomorTerakhir = 0;
+const PRODUCTS = new Set(['headset', 'mouse', 'keyboard']);
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/;
+let lastNumber = 0;
 
-function validasi(data) {
+function validate(data) {
   const errors = [];
-  if (!PRODUK.has(data.produk)) {
-    errors.push('produk tidak dikenal');
+  if (!PRODUCTS.has(data.product)) {
+    errors.push('unknown product');
   }
-  if (!Number.isInteger(data.jumlah) || data.jumlah < 1 || data.jumlah > 20) {
-    errors.push('jumlah harus bilangan bulat 1 sampai 20');
+  if (!Number.isInteger(data.quantity) || data.quantity < 1 || data.quantity > 20) {
+    errors.push('quantity must be an integer from 1 to 20');
   }
-  // normalisasi dulu, baru validasi
+  // normalize first, then validate
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
-  if (email.length > 254 || !POLA_EMAIL.test(email)) {
-    errors.push('format email salah');
+  if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+    errors.push('invalid email format');
   }
-  return { errors, pesanan: { produk: data.produk, jumlah: data.jumlah, email } };
+  return { errors, order: { product: data.product, quantity: data.quantity, email } };
 }
 
-function balas(res, status, isi) {
+function reply(res, status, content) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify(isi) + '\n');
+  res.end(JSON.stringify(content) + '\n');
 }
 
 http.createServer(async (req, res) => {
-  if (req.method !== 'POST' || req.url !== '/pesanan') {
-    return balas(res, 404, { errors: ['tidak ditemukan'] });
+  if (req.method !== 'POST' || req.url !== '/order') {
+    return reply(res, 404, { errors: ['not found'] });
   }
   req.setEncoding('utf8');
   let body = '';
-  for await (const potongan of req) body += potongan;
+  for await (const chunk of req) body += chunk;
 
   let data;
   try {
     data = JSON.parse(body);
   } catch {
-    return balas(res, 400, { errors: ['body harus JSON'] });
+    return reply(res, 400, { errors: ['body must be JSON'] });
   }
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    return balas(res, 400, { errors: ['body harus objek JSON'] });
+    return reply(res, 400, { errors: ['body must be a JSON object'] });
   }
 
-  const { errors, pesanan } = validasi(data);
-  if (errors.length > 0) return balas(res, 400, { errors });
-  balas(res, 201, { id: ++nomorTerakhir, ...pesanan });
-}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+  const { errors, order } = validate(data);
+  if (errors.length > 0) return reply(res, 400, { errors });
+  reply(res, 201, { id: ++lastNumber, ...order });
+}).listen(4000, '127.0.0.1', () => console.log('shop ready at http://127.0.0.1:4000'));
 ```
 
 ```text
-toko siap di http://127.0.0.1:4000
+shop ready at http://127.0.0.1:4000
 ```
 
 Pesanan yang wajar diterima dengan status 201. Email-nya sengaja diberi spasi dan huruf besar.
 
 ```bash
 curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
-  -d '{"produk":"headset","jumlah":2,"email":"  Rani@Contoh.Test "}' \
-  http://127.0.0.1:4000/pesanan
+  -d '{"product":"headset","quantity":2,"email":"  Rani@Example.Test "}' \
+  http://127.0.0.1:4000/order
 ```
 
 ```text
-{"id":1,"produk":"headset","jumlah":2,"email":"rani@contoh.test"}
+{"id":1,"product":"headset","quantity":2,"email":"rani@example.test"}
 status 201
 ```
 
@@ -91,19 +91,19 @@ Berikutnya tiga pesanan yang salah: jumlah negatif, jumlah yang nggak masuk akal
 
 ```bash
 curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
-  -d '{"produk":"headset","jumlah":-3,"email":"rani@contoh.test"}' http://127.0.0.1:4000/pesanan
+  -d '{"product":"headset","quantity":-3,"email":"rani@example.test"}' http://127.0.0.1:4000/order
 curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
-  -d '{"produk":"headset","jumlah":5000000,"email":"rani@contoh.test"}' http://127.0.0.1:4000/pesanan
+  -d '{"product":"headset","quantity":5000000,"email":"rani@example.test"}' http://127.0.0.1:4000/order
 curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
-  -d '{"produk":"headset","jumlah":"2","email":"rani(at)contoh"}' http://127.0.0.1:4000/pesanan
+  -d '{"product":"headset","quantity":"2","email":"rani(at)example"}' http://127.0.0.1:4000/order
 ```
 
 ```text
-{"errors":["jumlah harus bilangan bulat 1 sampai 20"]}
+{"errors":["quantity must be an integer from 1 to 20"]}
 status 400
-{"errors":["jumlah harus bilangan bulat 1 sampai 20"]}
+{"errors":["quantity must be an integer from 1 to 20"]}
 status 400
-{"errors":["jumlah harus bilangan bulat 1 sampai 20","format email salah"]}
+{"errors":["quantity must be an integer from 1 to 20","invalid email format"]}
 status 400
 ```
 
@@ -111,17 +111,17 @@ Nilai `"2"` ikut ditolak walaupun kelihatan seperti angka. Server ini sengaja ng
 
 ## Allowlist, normalisasi, lalu tolak
 
-Field `produk` dicek dengan allowlist: cuma nama yang ada di `PRODUK` yang diterima. Kebalikannya, denylist, mencoba mendaftar semua input berbahaya, dan daftar seperti itu nggak pernah lengkap. Regex email juga bekerja sebagai allowlist karena ia mendefinisikan bentuk yang diterima. Bentuknya sengaja sederhana, sebab bukti bahwa alamat itu benar-benar ada baru didapat lewat email konfirmasi.
+Field `product` dicek dengan allowlist: cuma nama yang ada di `PRODUCTS` yang diterima. Kebalikannya, denylist, mencoba mendaftar semua input berbahaya, dan daftar seperti itu nggak pernah lengkap. Regex email juga bekerja sebagai allowlist karena ia mendefinisikan bentuk yang diterima. Bentuknya sengaja sederhana, sebab bukti bahwa alamat itu benar-benar ada baru didapat lewat email konfirmasi.
 
-Urutannya juga penting. Email di-trim dan diubah ke huruf kecil dulu, baru dicek, jadi yang divalidasi sama persis dengan yang disimpan. Itu sebabnya email berspasi tadi tersimpan sebagai `rani@contoh.test`.
+Urutannya juga penting. Email di-trim dan diubah ke huruf kecil dulu, baru dicek, jadi yang divalidasi sama persis dengan yang disimpan. Itu sebabnya email berspasi tadi tersimpan sebagai `rani@example.test`.
 
 Kalau input-nya salah, tolak saja. Usaha "membersihkan" input sering berakhir dengan fungsi yang gampang dikelabui, misalnya fungsi yang membuang teks `<script>` ini:
 
 ```js
-const bersihkan = (teks) => teks.replaceAll('<script>', '');
+const sanitize = (text) => text.replaceAll('<script>', '');
 
-console.log(bersihkan('<script>alert(1)</script>'));
-console.log(bersihkan('<scr<script>ipt>alert(1)</script>'));
+console.log(sanitize('<script>alert(1)</script>'));
+console.log(sanitize('<scr<script>ipt>alert(1)</script>'));
 ```
 
 ```text

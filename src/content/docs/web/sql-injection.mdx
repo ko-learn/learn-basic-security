@@ -18,13 +18,13 @@ import { DatabaseSync } from 'node:sqlite';
 
 export const db = new DatabaseSync(':memory:');
 
-// password disimpan polos supaya contoh ini pendek, jangan ditiru
+// password stored in plain text to keep this example short, do not copy
 db.exec(`
   CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, password TEXT, role TEXT);
   INSERT INTO users (username, password, role) VALUES
-    ('sari', 'es-jeruk-tanpa-es', 'admin'),
-    ('budi', 'teh-tarik-tanpa-gula', 'pelanggan'),
-    ('rani', 'kopi-susu-gula-aren', 'pelanggan');
+    ('sari', 'orange-juice-no-ice', 'admin'),
+    ('budi', 'pulled-tea-no-sugar', 'customer'),
+    ('rani', 'palm-sugar-latte', 'customer');
 `);
 ```
 
@@ -39,20 +39,20 @@ const sql = "SELECT username, role FROM users WHERE username = '" + username +
 
 console.log('SQL  :', sql);
 const rows = db.prepare(sql).all();
-const hasil = rows.map((r) => `${r.username} (${r.role})`).join(', ');
-console.log('hasil:', hasil || 'login gagal');
+const result = rows.map((r) => `${r.username} (${r.role})`).join(', ');
+console.log('result:', result || 'login failed');
 ```
 
 ```bash
-node login.js budi teh-tarik-tanpa-gula
-node login.js budi salah
+node login.js budi pulled-tea-no-sugar
+node login.js budi wrong
 ```
 
 ```text
-SQL  : SELECT username, role FROM users WHERE username = 'budi' AND password = 'teh-tarik-tanpa-gula'
-hasil: budi (pelanggan)
-SQL  : SELECT username, role FROM users WHERE username = 'budi' AND password = 'salah'
-hasil: login gagal
+SQL  : SELECT username, role FROM users WHERE username = 'budi' AND password = 'pulled-tea-no-sugar'
+result: budi (customer)
+SQL  : SELECT username, role FROM users WHERE username = 'budi' AND password = 'wrong'
+result: login failed
 ```
 
 ## Satu tanda kutip mengubah query
@@ -60,12 +60,12 @@ hasil: login gagal
 Sekarang isi username-nya dengan `' OR '1'='1' --`, dan password-nya apa saja.
 
 ```bash
-node login.js "' OR '1'='1' --" asal
+node login.js "' OR '1'='1' --" anything
 ```
 
 ```text
-SQL  : SELECT username, role FROM users WHERE username = '' OR '1'='1' --' AND password = 'asal'
-hasil: sari (admin), budi (pelanggan), rani (pelanggan)
+SQL  : SELECT username, role FROM users WHERE username = '' OR '1'='1' --' AND password = 'anything'
+result: sari (admin), budi (customer), rani (customer)
 ```
 
 Tanda kutip pertama menutup string username lebih awal. `OR '1'='1'` membuat kondisi `WHERE` benar untuk setiap baris, dan `--` mengubah sisa query, termasuk pengecekan password, jadi komentar. Aplikasi yang menganggap baris pertama sebagai pengguna yang login akan memasukkan penyerang sebagai Sari, admin toko, tanpa tahu password siapa pun.
@@ -80,20 +80,20 @@ Tulis query dengan placeholder `?`, lalu kirim nilainya terpisah.
 import { db } from './db.js';
 
 const [username, password] = process.argv.slice(2);
-const cariUser = db.prepare('SELECT username, role FROM users WHERE username = ? AND password = ?');
+const findUser = db.prepare('SELECT username, role FROM users WHERE username = ? AND password = ?');
 
-const user = cariUser.get(username, password);
-console.log('hasil:', user ? `${user.username} (${user.role})` : 'login gagal');
+const user = findUser.get(username, password);
+console.log('result:', user ? `${user.username} (${user.role})` : 'login failed');
 ```
 
 ```bash
-node login.js budi teh-tarik-tanpa-gula
-node login.js "' OR '1'='1' --" asal
+node login.js budi pulled-tea-no-sugar
+node login.js "' OR '1'='1' --" anything
 ```
 
 ```text
-hasil: budi (pelanggan)
-hasil: login gagal
+result: budi (customer)
+result: login failed
 ```
 
 SQLite mem-parse teks SQL beserta placeholder-nya lebih dulu, baru kemudian nilai dimasukkan sebagai data. Tanda kutip dan `--` di username cuma jadi karakter biasa, dan database mencari user yang namanya persis `' OR '1'='1' --`. User seperti itu nggak ada, jadi login gagal.
@@ -102,37 +102,37 @@ SQLite mem-parse teks SQL beserta placeholder-nya lebih dulu, baru kemudian nila
 
 Placeholder cuma bisa menggantikan nilai. Nama tabel, nama kolom, dan kata kunci seperti `ASC` atau `DESC` tetap harus ditulis di teks SQL. Fitur "urutkan berdasarkan" yang mengambil nama kolom dari query string jadi rawan lagi, kecuali pilihannya dibatasi:
 
-```js title="daftar-user.js"
+```js title="list-users.js"
 import { db } from './db.js';
 
-const URUTAN = new Map([
-  ['nama', 'username ASC'],
-  ['terbaru', 'id DESC'],
+const SORT_ORDERS = new Map([
+  ['name', 'username ASC'],
+  ['newest', 'id DESC'],
 ]);
 
-const pilihan = process.argv[2];
-const orderBy = URUTAN.get(pilihan);
+const choice = process.argv[2];
+const orderBy = SORT_ORDERS.get(choice);
 if (orderBy) {
   const rows = db.prepare(`SELECT username FROM users ORDER BY ${orderBy}`).all();
   console.log(rows.map((r) => r.username).join(', '));
 } else {
-  console.log(`urutan "${pilihan}" ditolak`);
+  console.log(`order "${choice}" rejected`);
 }
 ```
 
 ```bash
-node daftar-user.js nama
-node daftar-user.js terbaru
-node daftar-user.js "username; DROP TABLE users"
+node list-users.js name
+node list-users.js newest
+node list-users.js "username; DROP TABLE users"
 ```
 
 ```text
 budi, rani, sari
 rani, budi, sari
-urutan "username; DROP TABLE users" ditolak
+order "username; DROP TABLE users" rejected
 ```
 
-Template string di sini aman karena `orderBy` selalu berasal dari `URUTAN` milik server, nggak pernah dari input.
+Template string di sini aman karena `orderBy` selalu berasal dari `SORT_ORDERS` milik server, nggak pernah dari input.
 
 ## ORM dan hak akses database
 
@@ -141,7 +141,7 @@ ORM dan query builder seperti Prisma, Sequelize, atau Knex mengirim nilai lewat 
 Lapis terakhir ada di database. Di MySQL atau PostgreSQL, akun yang dipakai aplikasi cukup diberi hak `SELECT`, `INSERT`, dan `UPDATE` di tabel yang ia perlukan, tanpa hak `DROP` atau akses ke database lain. Migrasi skema dijalankan dengan akun terpisah. Kalau injection tetap lolos, kerusakannya tertahan di batas hak akun itu.
 
 <Aside type="tip" title="Kalau dikerjakan AI agent">
-Agent sering menyusun query dengan template string karena hasilnya langsung jalan. Cari polanya dengan `grep -rniE '(select|insert|update|delete) .*\$\{' src/` untuk template string dan `grep -rniE "(select|insert|update|delete) .*['\"] *\+" src/` untuk penyambungan dengan `+`. Tiap baris yang muncul harus memakai placeholder, atau nilainya berasal dari allowlist seperti `URUTAN` tadi.
+Agent sering menyusun query dengan template string karena hasilnya langsung jalan. Cari polanya dengan `grep -rniE '(select|insert|update|delete) .*\$\{' src/` untuk template string dan `grep -rniE "(select|insert|update|delete) .*['\"] *\+" src/` untuk penyambungan dengan `+`. Tiap baris yang muncul harus memakai placeholder, atau nilainya berasal dari allowlist seperti `SORT_ORDERS` tadi.
 </Aside>
 
 ## Ringkasan

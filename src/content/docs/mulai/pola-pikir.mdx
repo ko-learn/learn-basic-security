@@ -14,31 +14,31 @@ Seminggu setelah toko online-mu buka, masuk pesanan headset seharga Rp1.000, pad
 Kode checkout-nya kira-kira begini: halaman toko mengirim isi keranjang lengkap dengan harga, lalu server tinggal menjumlahkan.
 
 ```js
-// harga ikut dikirim browser, server tinggal menjumlahkan
-function hitungTotal(keranjang) {
+// the price is sent by the browser, the server just adds it up
+function calculateTotal(cart) {
   let total = 0;
-  for (const item of keranjang) {
-    total += item.harga * item.jumlah;
+  for (const item of cart) {
+    total += item.price * item.quantity;
   }
   return total;
 }
 
-const dariHalamanToko = [
-  { produk: 'headset', harga: 350000, jumlah: 1 },
-  { produk: 'mouse', harga: 120000, jumlah: 2 },
+const fromShopPage = [
+  { product: 'headset', price: 350000, quantity: 1 },
+  { product: 'mouse', price: 120000, quantity: 2 },
 ];
-const sudahDiubah = [
-  { produk: 'headset', harga: 1000, jumlah: 1 },
-  { produk: 'mouse', harga: 120000, jumlah: 2 },
+const tampered = [
+  { product: 'headset', price: 1000, quantity: 1 },
+  { product: 'mouse', price: 120000, quantity: 2 },
 ];
 
-console.log('normal :', hitungTotal(dariHalamanToko));
-console.log('diubah :', hitungTotal(sudahDiubah));
+console.log('normal :', calculateTotal(fromShopPage));
+console.log('changed:', calculateTotal(tampered));
 ```
 
 ```text
 normal : 590000
-diubah : 241000
+changed: 241000
 ```
 
 Penulisnya berasumsi harga selalu datang dari halaman toko yang ia buat sendiri. Kenyataannya, siapa pun bisa menyalin request itu dari DevTools, mengganti angkanya, lalu mengirimnya lewat curl. Asumsi yang sama sering muncul soal pemanggil: endpoint yang "cuma dipakai halaman admin" tetap bisa dipanggil siapa saja yang tahu URL-nya.
@@ -50,42 +50,42 @@ Garis antara bagian yang kamu kendalikan (server, database) dan bagian yang dike
 Versi yang benar cuma menerima id produk dan jumlah dari browser. Harganya dicari di katalog milik server.
 
 ```js
-const katalog = new Map([
+const catalog = new Map([
   ['headset', 350000],
   ['mouse', 120000],
 ]);
 
-function hitungTotal(keranjang) {
+function calculateTotal(cart) {
   let total = 0;
-  for (const item of keranjang) {
-    const harga = katalog.get(item.produk);
-    if (harga === undefined) {
-      throw new Error(`produk tidak dikenal: ${item.produk}`);
+  for (const item of cart) {
+    const price = catalog.get(item.product);
+    if (price === undefined) {
+      throw new Error(`unknown product: ${item.product}`);
     }
-    total += harga * item.jumlah;
+    total += price * item.quantity;
   }
   return total;
 }
 
-const sudahDiubah = [
-  { produk: 'headset', harga: 1000, jumlah: 1 },
-  { produk: 'mouse', harga: 120000, jumlah: 2 },
+const tampered = [
+  { product: 'headset', price: 1000, quantity: 1 },
+  { product: 'mouse', price: 120000, quantity: 2 },
 ];
-console.log('total  :', hitungTotal(sudahDiubah));
+console.log('total  :', calculateTotal(tampered));
 
 try {
-  hitungTotal([{ produk: 'voucher-gratis', jumlah: 1 }]);
+  calculateTotal([{ product: 'free-voucher', quantity: 1 }]);
 } catch (err) {
-  console.log('ditolak:', err.message);
+  console.log('rejected:', err.message);
 }
 ```
 
 ```text
 total  : 590000
-ditolak: produk tidak dikenal: voucher-gratis
+rejected: unknown product: free-voucher
 ```
 
-Field `harga: 1000` masih ikut terkirim, tapi fungsi ini nggak pernah membacanya, dan produk yang nggak ada di katalog langsung ditolak. Kode ini masih percaya pada `jumlah`. Coba ganti jumlah mouse jadi `-2`, dan totalnya turun ke 110000. Lubang itu ditutup di bab [Validasi Input](../../web/validasi-input/).
+Field `price: 1000` masih ikut terkirim, tapi fungsi ini nggak pernah membacanya, dan produk yang nggak ada di katalog langsung ditolak. Kode ini masih percaya pada `quantity`. Coba ganti jumlah mouse jadi `-2`, dan totalnya turun ke 110000. Lubang itu ditutup di bab [Validasi Input](../../web/validasi-input/).
 
 ## Threat model sederhana
 
@@ -108,7 +108,7 @@ Banyak bab berikutnya membahas kategori dari OWASP Top 10, daftar risiko aplikas
 Pertahanan yang baik disusun berlapis (defense in depth). Validasi input, query berparameter, dan akun database yang haknya terbatas saling menutupi, jadi satu lapis yang jebol belum langsung jadi bencana. Tiap komponen juga cukup diberi hak yang ia butuhkan (least privilege): aplikasi toko perlu menulis ke tabel pesanan, tapi nggak perlu bisa menghapus tabel. Terakhir, kondisi awalnya harus yang paling aman (secure defaults), misalnya endpoint baru tertutup sampai diberi izin dan mode debug mati di production.
 
 <Aside type="tip" title="Kalau dikerjakan AI agent">
-Kode buatan agent biasanya lancar di jalur normal, saat input wajar dan pengguna jujur. Setelah agent membuat endpoint, tanyakan: "apa yang terjadi kalau `jumlah` bernilai `-5`, `harga` diisi `1`, atau `produk` nggak ada di katalog?" Lalu kirim sendiri request itu dengan curl. Jalankan juga `grep -rn "req.body" src/` dan periksa apakah ada harga, total, atau role yang diambil langsung dari body.
+Kode buatan agent biasanya lancar di jalur normal, saat input wajar dan pengguna jujur. Setelah agent membuat endpoint, tanyakan: "apa yang terjadi kalau `quantity` bernilai `-5`, `price` diisi `1`, atau `product` nggak ada di katalog?" Lalu kirim sendiri request itu dengan curl. Jalankan juga `grep -rn "req.body" src/` dan periksa apakah ada harga, total, atau role yang diambil langsung dari body.
 </Aside>
 
 ## Ringkasan

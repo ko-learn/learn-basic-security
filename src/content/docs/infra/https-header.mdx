@@ -22,31 +22,31 @@ Sebagian pertahanan lain dipasang lewat header yang dikirim aplikasi di setiap r
 ```js title="server.js"
 import { createServer } from 'node:http';
 
-const HEADER_KEAMANAN = {
+const SECURITY_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-  // diabaikan browser kalau datang lewat HTTP; di produksi response ini lewat HTTPS
+  // ignored by browsers when it arrives over HTTP; in production this response goes over HTTPS
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
 };
 
 createServer((req, res) => {
-  for (const [nama, nilai] of Object.entries(HEADER_KEAMANAN)) res.setHeader(nama, nilai);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
 
   if (req.url !== '/') {
     res.statusCode = 404;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    return res.end('halaman nggak ditemukan\n');
+    return res.end('page not found\n');
   }
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.end('<h1>Toko</h1>\n');
-}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+  res.end('<h1>Shop</h1>\n');
+}).listen(4000, '127.0.0.1', () => console.log('shop ready at http://127.0.0.1:4000'));
 ```
 
 ```text
-toko siap di http://127.0.0.1:4000
+shop ready at http://127.0.0.1:4000
 ```
 
 Opsi `-I` meminta header-nya saja:
@@ -72,7 +72,7 @@ Keep-Alive: timeout=5
 Header seperti ini gampang hilang di halaman error atau file statis, jadi cek juga URL yang nggak ada:
 
 ```bash
-curl -I http://127.0.0.1:4000/belum-ada | grep -iE '^(HTTP|content-security)'
+curl -I http://127.0.0.1:4000/not-here | grep -iE '^(HTTP|content-security)'
 ```
 
 ```text

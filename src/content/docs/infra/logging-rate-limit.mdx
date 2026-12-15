@@ -18,25 +18,25 @@ Log keamanan berbeda dari log debugging. Isinya kejadian yang nanti ingin kamu t
 Kebiasaan yang paling sering bikin bocor justru terlihat polos: `console.log(req.body)` saat debugging, lalu lupa dihapus. Isi body login berarti password, dan log biasanya dibaca lebih banyak orang daripada database. Fungsi berikut menyaring data sebelum masuk log:
 
 ```js
-const DISEMBUNYIKAN = new Set(['password', 'token', 'otp', 'authorization', 'cookie']);
+const HIDDEN = new Set(['password', 'token', 'otp', 'authorization', 'cookie']);
 
-function amankan(data) {
-  const hasil = {};
-  for (const [kunci, nilai] of Object.entries(data)) {
-    const angka = typeof nilai === 'string' ? nilai.replace(/[ -]/g, '') : '';
-    if (DISEMBUNYIKAN.has(kunci.toLowerCase())) hasil[kunci] = '[disembunyikan]';
-    else if (/^\d{13,19}$/.test(angka)) hasil[kunci] = `**** ${angka.slice(-4)}`; // nomor kartu
-    else hasil[kunci] = nilai;
+function redact(data) {
+  const result = {};
+  for (const [key, value] of Object.entries(data)) {
+    const digits = typeof value === 'string' ? value.replace(/[ -]/g, '') : '';
+    if (HIDDEN.has(key.toLowerCase())) result[key] = '[hidden]';
+    else if (/^\d{13,19}$/.test(digits)) result[key] = `**** ${digits.slice(-4)}`; // card number
+    else result[key] = value;
   }
-  return hasil;
+  return result;
 }
 
-const body = { email: 'budi@contoh.test', password: 'teh-tarik-tanpa-gula', kartu: '4111 1111 1111 1111', catatan: 'kirim sore' };
-console.log(JSON.stringify(amankan(body)));
+const body = { email: 'budi@example.test', password: 'pulled-tea-no-sugar', card: '4111 1111 1111 1111', note: 'deliver in the evening' };
+console.log(JSON.stringify(redact(body)));
 ```
 
 ```text
-{"email":"budi@contoh.test","password":"[disembunyikan]","kartu":"**** 1111","catatan":"kirim sore"}
+{"email":"budi@example.test","password":"[hidden]","card":"**** 1111","note":"deliver in the evening"}
 ```
 
 Nomor kartu cukup dicatat empat digit terakhirnya, dan password hilang sama sekali. Fungsi seperti ini cuma jaring pengaman. Cara yang lebih aman tetap membangun isi log dari field yang kamu pilih sendiri, bukan dari objek request utuh.
@@ -49,33 +49,33 @@ Server berikut menghitung login gagal per IP dan per akun. Lima kegagalan dalam 
 import { createServer } from 'node:http';
 import { appendFileSync } from 'node:fs';
 
-const BATAS = 5;
-const JENDELA_MS = 15 * 60 * 1000;
-const gagal = new Map(); // 'ip:...' atau 'akun:...' -> { jumlah, mulai }
+const LIMIT = 5;
+const WINDOW_MS = 15 * 60 * 1000;
+const failed = new Map(); // 'ip:...' or 'account:...' -> { count, start }
 
-// demo: password polos supaya contoh pendek; aplikasi sungguhan menyimpan hash
-const akun = new Map([['budi', 'teh-tarik-tanpa-gula']]);
+// demo: plain-text passwords to keep the example short; a real app stores hashes
+const account = new Map([['budi', 'pulled-tea-no-sugar']]);
 
-function catat(event, data) {
-  appendFileSync('keamanan.log', JSON.stringify({ time: new Date().toISOString(), event, ...data }) + '\n');
+function log(event, data) {
+  appendFileSync('security.log', JSON.stringify({ time: new Date().toISOString(), event, ...data }) + '\n');
 }
 
-function terlaluBanyak(kunci) {
-  const c = gagal.get(kunci);
-  return c !== undefined && Date.now() - c.mulai < JENDELA_MS && c.jumlah >= BATAS;
+function tooMany(key) {
+  const c = failed.get(key);
+  return c !== undefined && Date.now() - c.start < WINDOW_MS && c.quantity >= LIMIT;
 }
 
-function tambahGagal(kunci) {
-  const c = gagal.get(kunci);
-  if (!c || Date.now() - c.mulai >= JENDELA_MS) gagal.set(kunci, { jumlah: 1, mulai: Date.now() });
-  else c.jumlah++;
+function addFailure(key) {
+  const c = failed.get(key);
+  if (!c || Date.now() - c.start >= WINDOW_MS) failed.set(key, { quantity: 1, start: Date.now() });
+  else c.quantity++;
 }
 
-function bacaForm(req) {
-  return new Promise((selesai) => {
-    let teks = '';
-    req.on('data', (potongan) => (teks += potongan));
-    req.on('end', () => selesai(new URLSearchParams(teks)));
+function readForm(req) {
+  return new Promise((done) => {
+    let text = '';
+    req.on('data', (chunk) => (text += chunk));
+    req.on('end', () => done(new URLSearchParams(text)));
   });
 }
 
@@ -84,38 +84,38 @@ createServer(async (req, res) => {
     res.statusCode = 404;
     return res.end();
   }
-  const form = await bacaForm(req);
+  const form = await readForm(req);
   const user = form.get('user') ?? '';
   const ip = req.socket.remoteAddress;
-  const kunci = [`ip:${ip}`, `akun:${user}`];
+  const key = [`ip:${ip}`, `account:${user}`];
 
-  if (kunci.some(terlaluBanyak)) {
-    catat('login_diblokir', { user, ip });
+  if (key.some(tooMany)) {
+    log('login_blocked', { user, ip });
     res.statusCode = 429;
-    res.setHeader('Retry-After', String(JENDELA_MS / 1000));
-    return res.end('Terlalu banyak percobaan. Coba lagi nanti.\n');
+    res.setHeader('Retry-After', String(WINDOW_MS / 1000));
+    return res.end('Too many attempts. Try again later.\n');
   }
-  if (!akun.has(user) || akun.get(user) !== form.get('password')) {
-    kunci.forEach(tambahGagal);
-    catat('login_gagal', { user, ip, alasan: akun.has(user) ? 'password salah' : 'user nggak ada' });
+  if (!account.has(user) || account.get(user) !== form.get('password')) {
+    key.forEach(addFailure);
+    log('login_failed', { user, ip, reason: account.has(user) ? 'wrong password' : 'no such user' });
     res.statusCode = 401;
-    return res.end('Nama user atau password salah.\n');
+    return res.end('Wrong username or password.\n');
   }
-  gagal.delete(`akun:${user}`);
-  catat('login_berhasil', { user, ip });
-  res.end('Selamat datang.\n');
-}).listen(4000, '127.0.0.1', () => console.log('toko siap di http://127.0.0.1:4000'));
+  failed.delete(`account:${user}`);
+  log('login_succeeded', { user, ip });
+  res.end('Welcome.\n');
+}).listen(4000, '127.0.0.1', () => console.log('shop ready at http://127.0.0.1:4000'));
 ```
 
 ```text
-toko siap di http://127.0.0.1:4000
+shop ready at http://127.0.0.1:4000
 ```
 
-User selalu mendapat pesan yang sama, apa pun penyebab gagalnya, jadi penyerang nggak bisa memakai form login untuk mencari tahu user mana yang terdaftar. Penyebab sebenarnya tetap tersimpan di field `alasan` di log. Enam tebakan berturut-turut ke akun Budi:
+User selalu mendapat pesan yang sama, apa pun penyebab gagalnya, jadi penyerang nggak bisa memakai form login untuk mencari tahu user mana yang terdaftar. Penyebab sebenarnya tetap tersimpan di field `reason` di log. Enam tebakan berturut-turut ke akun Budi:
 
 ```bash
 for i in 1 2 3 4 5 6; do
-  curl -si -d "user=budi&password=tebakan$i" http://127.0.0.1:4000/login | grep '^HTTP/'
+  curl -si -d "user=budi&password=guesses$i" http://127.0.0.1:4000/login | grep '^HTTP/'
 done
 ```
 
@@ -135,15 +135,15 @@ Tebakan keenam langsung dijawab 429 tanpa password-nya dicek sama sekali. Respon
 Sekarang Budi yang asli datang dengan password yang benar:
 
 ```bash
-curl -d 'user=budi&password=teh-tarik-tanpa-gula' http://127.0.0.1:4000/login
-tail -n 3 keamanan.log
+curl -d 'user=budi&password=pulled-tea-no-sugar' http://127.0.0.1:4000/login
+tail -n 3 security.log
 ```
 
 ```text
-Terlalu banyak percobaan. Coba lagi nanti.
-{"time":"2026-12-11T13:38:31.350Z","event":"login_gagal","user":"budi","ip":"127.0.0.1","alasan":"password salah"}
-{"time":"2026-12-11T13:38:31.412Z","event":"login_diblokir","user":"budi","ip":"127.0.0.1"}
-{"time":"2026-12-11T13:38:31.584Z","event":"login_diblokir","user":"budi","ip":"127.0.0.1"}
+Too many attempts. Try again later.
+{"time":"2026-12-11T13:38:31.350Z","event":"login_failed","user":"budi","ip":"127.0.0.1","reason":"wrong password"}
+{"time":"2026-12-11T13:38:31.412Z","event":"login_blocked","user":"budi","ip":"127.0.0.1"}
+{"time":"2026-12-11T13:38:31.584Z","event":"login_blocked","user":"budi","ip":"127.0.0.1"}
 ```
 
 Budi ikut tertolak. Itu sisi gelap penguncian akun: penyerang bisa sengaja mengunci akun orang lain cukup dengan menebak asal-asalan. Karena itu banyak aplikasi memilih jeda yang makin panjang di setiap kegagalan, batas per IP yang lebih ketat daripada batas per akun, atau verifikasi tambahan seperti MFA, alih-alih mengunci akun total. Penghitung di `Map` juga hilang saat server restart dan nggak terbagi antar-instance, jadi aplikasi yang jalan di beberapa server biasanya menyimpannya di Redis atau sejenisnya.

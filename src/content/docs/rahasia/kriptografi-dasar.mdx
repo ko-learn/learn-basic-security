@@ -7,16 +7,16 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Header `Authorization: Basic cmFuaTprb3BpLXN1c3UtZ3VsYS1hcmVu` kelihatan seperti hasil enkripsi. Satu baris kode cukup untuk membuktikan sebaliknya.
+Header `Authorization: Basic cmFuaTpwYWxtLXN1Z2FyLWxhdHRl` kelihatan seperti hasil enkripsi. Satu baris kode cukup untuk membuktikan sebaliknya.
 
 ## Encoding, hashing, dan enkripsi
 
 ```js
-console.log(Buffer.from('cmFuaTprb3BpLXN1c3UtZ3VsYS1hcmVu', 'base64').toString());
+console.log(Buffer.from('cmFuaTpwYWxtLXN1Z2FyLWxhdHRl', 'base64').toString());
 ```
 
 ```text
-rani:kopi-susu-gula-aren
+rani:palm-sugar-latte
 ```
 
 Base64 cuma encoding, cara menulis byte sebagai teks. Nggak ada kunci, dan siapa pun bisa membaliknya, jadi Basic auth baru aman kalau dikirim lewat HTTPS. Hashing mengubah data jadi sidik jari berukuran tetap yang nggak bisa dibalik. Enkripsi bisa dibalik, tapi hanya oleh pemegang kunci.
@@ -26,15 +26,15 @@ Base64 cuma encoding, cara menulis byte sebagai teks. Nggak ada kunci, dan siapa
 ```js
 import { createHash } from 'node:crypto';
 
-const sha256 = (teks) => createHash('sha256').update(teks).digest('hex');
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
-console.log(sha256('katalog: headset 350000'));
-console.log(sha256('katalog: headset 350001'));
+console.log(sha256('catalog: headset 350000'));
+console.log(sha256('catalog: headset 350001'));
 ```
 
 ```text
-b964cc5c43b4059bcee24e60df6dcbd3565ccfe1ff5fee760c0badd360602c1e
-0aa51095cbfa7ad62c0f3e82f8ddec52453153b2a0386f346c3083ae83deec21
+ad8627552aba30d7b6844659e6241d23291e29d96cd965e32294a2ed1e7b011f
+fcf225f0bfcaa3bb61e43c051437011857270a26e567575484bdc06f55c0a3d3
 ```
 
 Satu angka berubah, dan hash-nya berubah total. Karena itu hash dipakai untuk mengecek integritas, misalnya mencocokkan checksum file unduhan dengan nilai di halaman rilis. Kelemahannya, siapa pun bisa menghitung SHA-256. Penyerang yang bisa mengganti file juga bisa mengganti hash-nya, jadi hash cuma berguna kalau nilainya didapat lewat jalur yang kamu percaya. Untuk password, SHA-256 terlalu cepat, dan caranya dibahas di bab [Menyimpan Password](../../auth/password/).
@@ -46,26 +46,26 @@ Payment gateway mengirim notifikasi "pesanan 17 lunas" ke server toko. Supaya se
 ```js
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-// kunci demo; di aplikasi sungguhan diambil dari process.env
-const KUNCI_WEBHOOK = 'demo-kunci-webhook-lab';
+// demo key; a real app reads it from process.env
+const WEBHOOK_KEY = 'demo-webhook-key-lab';
 
-const tandaTangan = (body) => createHmac('sha256', KUNCI_WEBHOOK).update(body).digest('hex');
+const sign = (body) => createHmac('sha256', WEBHOOK_KEY).update(body).digest('hex');
 
-function verifikasi(body, diterima) {
-  const a = Buffer.from(tandaTangan(body), 'hex');
-  const b = Buffer.from(diterima, 'hex');
+function verify(body, received) {
+  const a = Buffer.from(sign(body), 'hex');
+  const b = Buffer.from(received, 'hex');
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-const body = '{"pesanan":17,"status":"lunas","total":590000}';
-const sig = tandaTangan(body);
-console.log('asli         :', verifikasi(body, sig));
-console.log('total diubah :', verifikasi(body.replace('590000', '1000'), sig));
+const body = '{"order":17,"status":"paid","total":590000}';
+const sig = sign(body);
+console.log('original     :', verify(body, sig));
+console.log('total changed:', verify(body.replace('590000', '1000'), sig));
 ```
 
 ```text
-asli         : true
-total diubah : false
+original     : true
+total changed: false
 ```
 
 Orang yang mengubah body nggak bisa membuat tanda tangan yang cocok tanpa kunci itu, jadi HMAC membuktikan integritas sekaligus asal pesannya. `timingSafeEqual` membandingkan semua byte tanpa berhenti di perbedaan pertama, sehingga lama waktu respons nggak membocorkan berapa byte yang sudah benar.
@@ -77,37 +77,37 @@ Untuk data yang harus bisa dibaca lagi, misalnya alamat pelanggan, pakai enkrips
 ```js
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 
-const kunci = randomBytes(32); // di aplikasi sungguhan dari secret manager
+const key = randomBytes(32); // in a real app this comes from a secret manager
 
-function enkripsi(teks) {
-  const iv = randomBytes(12); // baru untuk setiap pesan
-  const cipher = createCipheriv('aes-256-gcm', kunci, iv);
-  const data = Buffer.concat([cipher.update(teks, 'utf8'), cipher.final()]);
+function encrypt(text) {
+  const iv = randomBytes(12); // new for every message
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const data = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
   return { iv, data, tag: cipher.getAuthTag() };
 }
 
-function dekripsi({ iv, data, tag }) {
-  const decipher = createDecipheriv('aes-256-gcm', kunci, iv);
+function decrypt({ iv, data, tag }) {
+  const decipher = createDecipheriv('aes-256-gcm', key, iv);
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
 }
 
-const rahasia = enkripsi('alamat Budi: Jl. Flamboyan 12, Malang');
-console.log('panjang iv, tag, data:', rahasia.iv.length, rahasia.tag.length, rahasia.data.length);
-console.log('dekripsi:', dekripsi(rahasia));
+const secret = encrypt('address of Budi: 12 Flamboyan St., Malang');
+console.log('iv, tag, data length:', secret.iv.length, secret.tag.length, secret.data.length);
+console.log('decrypted:', decrypt(secret));
 
-rahasia.data[0] ^= 1; // ubah satu bit ciphertext
+secret.data[0] ^= 1; // flip one bit of the ciphertext
 try {
-  dekripsi(rahasia);
+  decrypt(secret);
 } catch (err) {
-  console.log('setelah diubah:', err.message);
+  console.log('after tampering:', err.message);
 }
 ```
 
 ```text
-panjang iv, tag, data: 12 16 37
-dekripsi: alamat Budi: Jl. Flamboyan 12, Malang
-setelah diubah: Unsupported state or unable to authenticate data
+iv, tag, data length: 12 16 41
+decrypted: address of Budi: 12 Flamboyan St., Malang
+after tampering: Unsupported state or unable to authenticate data
 ```
 
 Panjang ciphertext sama dengan panjang teks aslinya. Saat dekripsi, auth tag dihitung ulang, dan satu bit yang berubah membuat `decipher.final()` melempar error, jadi data yang dirusak nggak pernah diterima diam-diam. IV boleh disimpan terbuka di sebelah ciphertext, asal nggak pernah dipakai dua kali dengan kunci yang sama.
@@ -119,25 +119,25 @@ Program berikut sengaja memakai IV yang sama untuk dua pesan:
 ```js
 import { randomBytes, createCipheriv } from 'node:crypto';
 
-const kunci = randomBytes(32);
+const key = randomBytes(32);
 const iv = randomBytes(12);
-const enkripsi = (teks) => {
-  const cipher = createCipheriv('aes-256-gcm', kunci, iv); // IV yang sama, salah
-  return Buffer.concat([cipher.update(teks, 'utf8'), cipher.final()]);
+const encrypt = (text) => {
+  const cipher = createCipheriv('aes-256-gcm', key, iv); // same IV, wrong
+  return Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
 };
 
-const pesan1 = 'kode voucher: HEMAT50';
-const c1 = enkripsi(pesan1);
-const c2 = enkripsi('kode voucher: GRATIS1');
+const message1 = 'voucher code: SAVE50';
+const c1 = encrypt(message1);
+const c2 = encrypt('voucher code: FREE1');
 
-// penyerang yang tahu isi pesan1 memulihkan pesan kedua tanpa kunci
-const pulih = Buffer.alloc(c2.length);
-for (let i = 0; i < c2.length; i++) pulih[i] = c1[i] ^ c2[i] ^ pesan1.charCodeAt(i);
-console.log(pulih.toString());
+// an attacker who knows message1 recovers the second message without the key
+const recovered = Buffer.alloc(c2.length);
+for (let i = 0; i < c2.length; i++) recovered[i] = c1[i] ^ c2[i] ^ message1.charCodeAt(i);
+console.log(recovered.toString());
 ```
 
 ```text
-kode voucher: GRATIS1
+voucher code: FREE1
 ```
 
 Kunci dan IV-nya acak, tapi hasilnya selalu sama. Dengan pasangan kunci dan IV yang sama, GCM menghasilkan keystream yang sama, sehingga XOR dua ciphertext sama dengan XOR dua teks aslinya. IV yang berulang juga membuka jalan untuk memalsukan auth tag.
