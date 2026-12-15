@@ -5,7 +5,7 @@ template: splash
 hero:
   tagline: Belajar keamanan aplikasi web lewat celah yang paling sering muncul. Tiap celah ditunjukkan dengan contoh kecil, lalu diperbaiki.
   image:
-    html: "<div class=\"hero-term\" aria-hidden=\"true\"><div class=\"hero-term__bar\"><i></i><i></i><i></i><span>login.js</span></div><pre>// injectable\nconst sql = \"SELECT * FROM users WHERE name = '\" + name + \"'\";\n\n// safe\nconst stmt = db.prepare('SELECT * FROM users WHERE name = ?');\nstmt.get(name);</pre></div>"
+    html: "<div class=\"hero-term\"><div class=\"hero-term__bar\"><i></i><i></i><i></i><span>terminal</span></div><pre>$ curl 'http://127.0.0.1:4000/download?file=catalog.txt'\n$ curl 'http://127.0.0.1:4000/download?file=../secret.txt'</pre><pre>Catalog: headset, mouse, keyboard\nDB_PASSWORD=sample-secret-lab</pre><a class=\"hero-term__link\" href=\"web/path-traversal/\">Dari bab Path Traversal</a></div>"
   actions:
     - text: Mulai belajar
       link: getting-started/mindset/
@@ -15,7 +15,7 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
+import { LinkCard, Steps } from '@astrojs/starlight/components';
 
 <div class="home-stats">
 	<div><strong>19</strong><span>bab pendek</span></div>
@@ -25,26 +25,38 @@ import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
 
 ## Isi materi
 
-<CardGrid>
-	<Card title="Mulai" icon="rocket">
-		Cara berpikir seperti penyerang tanpa jadi penyerang, menyiapkan lab latihan, dan batasan etis yang harus kamu pegang.
-	</Card>
-	<Card title="Celah Web" icon="warning">
-		Validasi input, SQL injection, XSS, CSRF, path traversal, dan SSRF.
-	</Card>
-	<Card title="Autentikasi" icon="approve-check">
-		Menyimpan password, session dan cookie, otorisasi, dan token seperti JWT.
-	</Card>
-	<Card title="Rahasia dan Kriptografi" icon="setting">
-		Menyimpan secret di luar kode, langkah pertama saat secret bocor, serta hashing, HMAC, dan enkripsi dengan node:crypto.
-	</Card>
-	<Card title="Infrastruktur" icon="laptop">
-		Dependency dan supply chain, HTTPS dan header keamanan, logging, serta rate limit.
-	</Card>
-	<Card title="Keamanan AI" icon="comment">
-		Prompt injection dan cara membatasi apa saja yang boleh dilakukan AI agent di komputermu.
-	</Card>
-</CardGrid>
+<div class="topic-grid">
+<a class="topic" href="getting-started/mindset/" data-section="getting-started" data-total="2">
+<strong class="topic__title">Mulai</strong>
+<span class="topic__desc">Cara berpikir seperti penyerang tanpa jadi penyerang, menyiapkan lab latihan, dan batasan etis yang harus kamu pegang.</span>
+<span class="topic__meta">2 bab · sekitar 5 menit<em data-progress></em></span>
+</a>
+<a class="topic" href="web/input-validation/" data-section="web" data-total="6">
+<strong class="topic__title">Celah Web</strong>
+<span class="topic__desc">Validasi input, SQL injection, XSS, CSRF, path traversal, dan SSRF.</span>
+<span class="topic__meta">6 bab · sekitar 20 menit<em data-progress></em></span>
+</a>
+<a class="topic" href="auth/password/" data-section="auth" data-total="4">
+<strong class="topic__title">Autentikasi</strong>
+<span class="topic__desc">Menyimpan password, session dan cookie, otorisasi, dan token seperti JWT.</span>
+<span class="topic__meta">4 bab · sekitar 15 menit<em data-progress></em></span>
+</a>
+<a class="topic" href="secrets/secret-management/" data-section="secrets" data-total="2">
+<strong class="topic__title">Rahasia dan Kriptografi</strong>
+<span class="topic__desc">Menyimpan secret di luar kode, langkah pertama saat secret bocor, serta hashing, HMAC, dan enkripsi dengan node:crypto.</span>
+<span class="topic__meta">2 bab · sekitar 5 menit<em data-progress></em></span>
+</a>
+<a class="topic" href="infra/dependency/" data-section="infra" data-total="3">
+<strong class="topic__title">Infrastruktur</strong>
+<span class="topic__desc">Dependency dan supply chain, HTTPS dan header keamanan, logging, serta rate limit.</span>
+<span class="topic__meta">3 bab · sekitar 10 menit<em data-progress></em></span>
+</a>
+<a class="topic" href="ai/prompt-injection/" data-section="ai" data-total="2">
+<strong class="topic__title">Keamanan AI</strong>
+<span class="topic__desc">Prompt injection dan cara membatasi apa saja yang boleh dilakukan AI agent di komputermu.</span>
+<span class="topic__meta">2 bab · sekitar 5 menit<em data-progress></em></span>
+</a>
+</div>
 
 <div class="home-split">
 
