@@ -4,6 +4,8 @@ description: "Materi keamanan dasar aplikasi web dalam bahasa Indonesia: celah y
 template: splash
 hero:
   tagline: Belajar keamanan aplikasi web lewat celah yang paling sering muncul. Tiap celah ditunjukkan dengan contoh kecil, lalu diperbaiki.
+  image:
+    html: "<div class=\"hero-term\" aria-hidden=\"true\"><div class=\"hero-term__bar\"><i></i><i></i><i></i><span>login.js</span></div><pre>// injectable\nconst sql = \"SELECT * FROM users WHERE name = '\" + name + \"'\";\n\n// safe\nconst stmt = db.prepare('SELECT * FROM users WHERE name = ?');\nstmt.get(name);</pre></div>"
   actions:
     - text: Mulai belajar
       link: getting-started/mindset/
@@ -14,6 +16,12 @@ hero:
 ---
 
 import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
+
+<div class="home-stats">
+	<div><strong>19</strong><span>bab pendek</span></div>
+	<div><strong>6</strong><span>bagian materi</span></div>
+	<div><strong>86</strong><span>blok kode untuk dicoba</span></div>
+</div>
 
 ## Isi materi
 
