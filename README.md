@@ -22,10 +22,10 @@ The lessons are located in `src/content/docs/`, with one folder per section:
 
 | Folder | Topics |
 |---|---|
-| `mulai/` | Security mindset, lab setup and ethics |
+| `getting-started/` | Security mindset, lab setup and ethics |
 | `web/` | Input validation, SQL injection, XSS, CSRF, path traversal, SSRF |
 | `auth/` | Password storage, sessions and cookies, authorization, tokens and JWT |
-| `rahasia/` | Secret management, basic cryptography |
+| `secrets/` | Secret management, basic cryptography |
 | `infra/` | Dependencies and supply chain, HTTPS and security headers, logging and rate limiting |
 | `ai/` | Prompt injection, AI agent security |
 

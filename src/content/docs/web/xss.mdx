@@ -87,7 +87,7 @@ Content-Length: 79
 <p>Search results for: &lt;script&gt;alert(&#39;hello&#39;)&lt;/script&gt;</p>
 ```
 
-Browser sekarang menampilkan payload itu sebagai teks, tanpa menjalankannya. Header `Content-Security-Policy` jadi lapis kedua. Dengan `default-src 'self'`, browser cuma memuat script dari origin toko sendiri dan menolak script inline, jadi `<script>` yang lolos dari escaping pun nggak dijalankan. CSP tetap bukan pengganti escaping, karena kebijakan yang longgar, misalnya yang memuat `'unsafe-inline'`, hampir nggak menahan apa-apa. Header ini dibahas lagi bersama header keamanan lain di bab [HTTPS dan Header Keamanan](../../infra/https-header/).
+Browser sekarang menampilkan payload itu sebagai teks, tanpa menjalankannya. Header `Content-Security-Policy` jadi lapis kedua. Dengan `default-src 'self'`, browser cuma memuat script dari origin toko sendiri dan menolak script inline, jadi `<script>` yang lolos dari escaping pun nggak dijalankan. CSP tetap bukan pengganti escaping, karena kebijakan yang longgar, misalnya yang memuat `'unsafe-inline'`, hampir nggak menahan apa-apa. Header ini dibahas lagi bersama header keamanan lain di bab [HTTPS dan Header Keamanan](../../infra/https-headers/).
 
 ## Konteks menentukan cara escape
 

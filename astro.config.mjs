@@ -18,10 +18,10 @@ export default defineConfig({
 			lastUpdated: false,
 			customCss: ['./src/styles/custom.css'],
 			sidebar: [
-				section('Mulai', 'mulai'),
+				section('Mulai', 'getting-started'),
 				section('Celah Web', 'web'),
 				section('Autentikasi', 'auth'),
-				section('Rahasia dan Kriptografi', 'rahasia'),
+				section('Rahasia dan Kriptografi', 'secrets'),
 				section('Infrastruktur', 'infra'),
 				section('Keamanan AI', 'ai'),
 			],
