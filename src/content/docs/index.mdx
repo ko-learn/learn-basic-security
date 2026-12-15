@@ -16,7 +16,7 @@ hero:
       variant: minimal
 ---
 
-import { Icon, LinkCard, Steps } from '@astrojs/starlight/components';
+import { LinkCard, Steps } from '@astrojs/starlight/components';
 
 <div class="home-stats">
 	<div><strong>19</strong><span>bab pendek</span></div>
@@ -26,43 +26,105 @@ import { Icon, LinkCard, Steps } from '@astrojs/starlight/components';
 
 ## Isi materi
 
-<div class="topic-grid">
-<a class="topic" href="getting-started/mindset/" data-section="getting-started" data-total="2">
-<span class="topic__icon" style="--i: 0"><Icon name="rocket" size="1.5rem" /></span>
-<strong class="topic__title">Mulai</strong>
-<span class="topic__desc">Cara berpikir seperti penyerang tanpa jadi penyerang, menyiapkan lab latihan, dan batasan etis yang harus kamu pegang.</span>
-<span class="topic__meta">2 bab · sekitar 5 menit<em data-progress></em></span>
-</a>
-<a class="topic" href="web/input-validation/" data-section="web" data-total="6">
-<span class="topic__icon" style="--i: 1"><Icon name="warning" size="1.5rem" /></span>
-<strong class="topic__title">Celah Web</strong>
-<span class="topic__desc">Validasi input, SQL injection, XSS, CSRF, path traversal, dan SSRF.</span>
-<span class="topic__meta">6 bab · sekitar 20 menit<em data-progress></em></span>
-</a>
-<a class="topic" href="auth/password/" data-section="auth" data-total="4">
-<span class="topic__icon" style="--i: 2"><Icon name="approve-check" size="1.5rem" /></span>
-<strong class="topic__title">Autentikasi</strong>
-<span class="topic__desc">Menyimpan password, session dan cookie, otorisasi, dan token seperti JWT.</span>
-<span class="topic__meta">4 bab · sekitar 15 menit<em data-progress></em></span>
-</a>
-<a class="topic" href="secrets/secret-management/" data-section="secrets" data-total="2">
-<span class="topic__icon" style="--i: 3"><Icon name="setting" size="1.5rem" /></span>
-<strong class="topic__title">Rahasia dan Kriptografi</strong>
-<span class="topic__desc">Menyimpan secret di luar kode, langkah pertama saat secret bocor, serta hashing, HMAC, dan enkripsi dengan node:crypto.</span>
-<span class="topic__meta">2 bab · sekitar 5 menit<em data-progress></em></span>
-</a>
-<a class="topic" href="infra/dependency/" data-section="infra" data-total="3">
-<span class="topic__icon" style="--i: 4"><Icon name="laptop" size="1.5rem" /></span>
-<strong class="topic__title">Infrastruktur</strong>
-<span class="topic__desc">Dependency dan supply chain, HTTPS dan header keamanan, logging, serta rate limit.</span>
-<span class="topic__meta">3 bab · sekitar 10 menit<em data-progress></em></span>
-</a>
-<a class="topic" href="ai/prompt-injection/" data-section="ai" data-total="2">
-<span class="topic__icon" style="--i: 5"><Icon name="comment" size="1.5rem" /></span>
-<strong class="topic__title">Keamanan AI</strong>
-<span class="topic__desc">Prompt injection dan cara membatasi apa saja yang boleh dilakukan AI agent di komputermu.</span>
-<span class="topic__meta">2 bab · sekitar 5 menit<em data-progress></em></span>
-</a>
+<div class="home-chapters">
+
+<section class="chap" data-section="getting-started" data-total="2">
+<img class="chap__art" src="sections/getting-started.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Mulai
+
+<p class="chap__desc">Cara berpikir seperti penyerang tanpa jadi penyerang, menyiapkan lab latihan, dan batasan etis yang harus kamu pegang.</p>
+<p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="getting-started/mindset/" title="Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.">Pola Pikir Keamanan</a><small>3 mnt</small></li>
+<li><a href="getting-started/setup-ethics/" title="Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.">Lab dan Etika</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
+<section class="chap" data-section="web" data-total="6">
+<img class="chap__art" src="sections/web.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Celah Web
+
+<p class="chap__desc">Validasi input, SQL injection, XSS, CSRF, path traversal, dan SSRF.</p>
+<p class="chap__meta">6 bab · sekitar 20 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="web/input-validation/" title="Memeriksa input di server dengan allowlist, normalisasi, dan penolakan yang jelas, lewat endpoint pesanan yang diuji dengan curl.">Validasi Input</a><small>3 mnt</small></li>
+<li><a href="web/sql-injection/" title="Bagaimana isian login bisa mengubah perintah SQL, dan cara menutupnya dengan parameter, allowlist kolom, serta akun database yang haknya terbatas.">SQL Injection</a><small>3 mnt</small></li>
+<li><a href="web/xss/" title="Cross-site scripting lewat kolom pencarian, cara meng-escape output sesuai konteks, dan lapis tambahan berupa CSP serta cookie HttpOnly.">XSS</a><small>3 mnt</small></li>
+<li><a href="web/csrf/" title="Bagaimana situs lain bisa menyuruh browser pengguna mengubah data di tokomu, dan cara menahannya dengan SameSite, token CSRF, dan pengecekan Origin.">CSRF</a><small>3 mnt</small></li>
+<li><a href="web/path-traversal/" title="Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.">Path Traversal</a><small>3 mnt</small></li>
+<li><a href="web/ssrf/" title="Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.">SSRF</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
+<section class="chap" data-section="auth" data-total="4">
+<img class="chap__art" src="sections/auth.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Autentikasi
+
+<p class="chap__desc">Menyimpan password, session dan cookie, otorisasi, dan token seperti JWT.</p>
+<p class="chap__meta">4 bab · sekitar 15 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="auth/password/" title="Kenapa password harus disimpan sebagai hash yang lambat dan diberi salt, lengkap dengan contoh scrypt di Node.js.">Menyimpan Password</a><small>3 mnt</small></li>
+<li><a href="auth/session-cookie/" title="Membuat session id yang acak, memasang flag cookie yang tepat, mengganti id setelah login, dan mematikan sesi saat logout.">Session dan Cookie</a><small>3 mnt</small></li>
+<li><a href="auth/authorization/" title="Membedakan autentikasi dan otorisasi, menemukan celah IDOR di endpoint pesanan, lalu menutupnya dengan pengecekan pemilik di server.">Otorisasi dan IDOR</a><small>3 mnt</small></li>
+<li><a href="auth/jwt-tokens/" title="Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.">Token dan JWT</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
+<section class="chap" data-section="secrets" data-total="2">
+<img class="chap__art" src="sections/secrets.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Rahasia dan Kriptografi
+
+<p class="chap__desc">Menyimpan secret di luar kode, langkah pertama saat secret bocor, serta hashing, HMAC, dan enkripsi dengan node:crypto.</p>
+<p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="secrets/secret-management/" title="Menyimpan API key dan password di luar kode dengan .env, membacanya lewat process.env, dan langkah pertama saat secret terlanjur bocor.">Mengelola Secret</a><small>3 mnt</small></li>
+<li><a href="secrets/crypto-basics/" title="Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.">Kriptografi Dasar</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
+<section class="chap" data-section="infra" data-total="3">
+<img class="chap__art" src="sections/infra.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Infrastruktur
+
+<p class="chap__desc">Dependency dan supply chain, HTTPS dan header keamanan, logging, serta rate limit.</p>
+<p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="infra/dependency/" title="Paket npm berjalan dengan izinmu. Cara mengunci versi, memantau kerentanan, mewaspadai nama paket palsu, dan memeriksa paket sebelum dipasang.">Dependency dan Supply Chain</a><small>3 mnt</small></li>
+<li><a href="infra/https-headers/" title="Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.">HTTPS dan Header Keamanan</a><small>3 mnt</small></li>
+<li><a href="infra/logging-rate-limit/" title="Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.">Logging dan Rate Limit</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
+<section class="chap" data-section="ai" data-total="2">
+<img class="chap__art" src="sections/ai.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Keamanan AI
+
+<p class="chap__desc">Prompt injection dan cara membatasi apa saja yang boleh dilakukan AI agent di komputermu.</p>
+<p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="ai/prompt-injection/" title="Kenapa LLM nggak bisa memisahkan instruksi dari data, bagaimana teks asing menyusup lewat ulasan atau halaman web, dan cara membatasi dampaknya.">Prompt Injection</a><small>3 mnt</small></li>
+<li><a href="ai/agent-security/" title="AI agent bekerja dengan izinmu. Risiko yang perlu diwaspadai, contoh kebijakan perintah sederhana, dan cara membatasi ruang gerak agent.">Keamanan AI Agent</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
 </div>
 
 <div class="home-sample">
@@ -123,91 +185,6 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 5. Tutup dengan [Prompt Injection](ai/prompt-injection/) dan [Keamanan Agent](ai/agent-security/).
 
 </Steps>
-
-</div>
-
-## Semua bab
-
-<div class="home-chapters">
-
-<section class="chap">
-<img class="chap__art" src="sections/getting-started.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Mulai
-
-<ol class="chap__list">
-<li><a href="getting-started/mindset/" title="Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.">Pola Pikir Keamanan</a><small>3 mnt</small></li>
-<li><a href="getting-started/setup-ethics/" title="Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.">Lab dan Etika</a><small>3 mnt</small></li>
-</ol>
-
-</section>
-
-<section class="chap">
-<img class="chap__art" src="sections/web.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Celah Web
-
-<ol class="chap__list">
-<li><a href="web/input-validation/" title="Memeriksa input di server dengan allowlist, normalisasi, dan penolakan yang jelas, lewat endpoint pesanan yang diuji dengan curl.">Validasi Input</a><small>3 mnt</small></li>
-<li><a href="web/sql-injection/" title="Bagaimana isian login bisa mengubah perintah SQL, dan cara menutupnya dengan parameter, allowlist kolom, serta akun database yang haknya terbatas.">SQL Injection</a><small>3 mnt</small></li>
-<li><a href="web/xss/" title="Cross-site scripting lewat kolom pencarian, cara meng-escape output sesuai konteks, dan lapis tambahan berupa CSP serta cookie HttpOnly.">XSS</a><small>3 mnt</small></li>
-<li><a href="web/csrf/" title="Bagaimana situs lain bisa menyuruh browser pengguna mengubah data di tokomu, dan cara menahannya dengan SameSite, token CSRF, dan pengecekan Origin.">CSRF</a><small>3 mnt</small></li>
-<li><a href="web/path-traversal/" title="Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.">Path Traversal</a><small>3 mnt</small></li>
-<li><a href="web/ssrf/" title="Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.">SSRF</a><small>3 mnt</small></li>
-</ol>
-
-</section>
-
-<section class="chap">
-<img class="chap__art" src="sections/auth.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Autentikasi
-
-<ol class="chap__list">
-<li><a href="auth/password/" title="Kenapa password harus disimpan sebagai hash yang lambat dan diberi salt, lengkap dengan contoh scrypt di Node.js.">Menyimpan Password</a><small>3 mnt</small></li>
-<li><a href="auth/session-cookie/" title="Membuat session id yang acak, memasang flag cookie yang tepat, mengganti id setelah login, dan mematikan sesi saat logout.">Session dan Cookie</a><small>3 mnt</small></li>
-<li><a href="auth/authorization/" title="Membedakan autentikasi dan otorisasi, menemukan celah IDOR di endpoint pesanan, lalu menutupnya dengan pengecekan pemilik di server.">Otorisasi dan IDOR</a><small>3 mnt</small></li>
-<li><a href="auth/jwt-tokens/" title="Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.">Token dan JWT</a><small>3 mnt</small></li>
-</ol>
-
-</section>
-
-<section class="chap">
-<img class="chap__art" src="sections/secrets.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Rahasia dan Kriptografi
-
-<ol class="chap__list">
-<li><a href="secrets/secret-management/" title="Menyimpan API key dan password di luar kode dengan .env, membacanya lewat process.env, dan langkah pertama saat secret terlanjur bocor.">Mengelola Secret</a><small>3 mnt</small></li>
-<li><a href="secrets/crypto-basics/" title="Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.">Kriptografi Dasar</a><small>3 mnt</small></li>
-</ol>
-
-</section>
-
-<section class="chap">
-<img class="chap__art" src="sections/infra.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Infrastruktur
-
-<ol class="chap__list">
-<li><a href="infra/dependency/" title="Paket npm berjalan dengan izinmu. Cara mengunci versi, memantau kerentanan, mewaspadai nama paket palsu, dan memeriksa paket sebelum dipasang.">Dependency dan Supply Chain</a><small>3 mnt</small></li>
-<li><a href="infra/https-headers/" title="Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.">HTTPS dan Header Keamanan</a><small>3 mnt</small></li>
-<li><a href="infra/logging-rate-limit/" title="Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.">Logging dan Rate Limit</a><small>3 mnt</small></li>
-</ol>
-
-</section>
-
-<section class="chap">
-<img class="chap__art" src="sections/ai.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Keamanan AI
-
-<ol class="chap__list">
-<li><a href="ai/prompt-injection/" title="Kenapa LLM nggak bisa memisahkan instruksi dari data, bagaimana teks asing menyusup lewat ulasan atau halaman web, dan cara membatasi dampaknya.">Prompt Injection</a><small>3 mnt</small></li>
-<li><a href="ai/agent-security/" title="AI agent bekerja dengan izinmu. Risiko yang perlu diwaspadai, contoh kebijakan perintah sederhana, dan cara membatasi ruang gerak agent.">Keamanan AI Agent</a><small>3 mnt</small></li>
-</ol>
-
-</section>
 
 </div>
 
