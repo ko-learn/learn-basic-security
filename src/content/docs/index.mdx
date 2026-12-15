@@ -36,10 +36,15 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Cara berpikir seperti penyerang tanpa jadi penyerang, menyiapkan lab latihan, dan batasan etis yang harus kamu pegang.</p>
 <p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 2 bab</summary>
+
 <ol class="chap__list">
 <li><a href="getting-started/mindset/" title="Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.">Pola Pikir Keamanan</a><small>3 mnt</small></li>
 <li><a href="getting-started/setup-ethics/" title="Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.">Lab dan Etika</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -51,6 +56,9 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Validasi input, SQL injection, XSS, CSRF, path traversal, dan SSRF.</p>
 <p class="chap__meta">6 bab · sekitar 20 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 6 bab</summary>
+
 <ol class="chap__list">
 <li><a href="web/input-validation/" title="Memeriksa input di server dengan allowlist, normalisasi, dan penolakan yang jelas, lewat endpoint pesanan yang diuji dengan curl.">Validasi Input</a><small>3 mnt</small></li>
 <li><a href="web/sql-injection/" title="Bagaimana isian login bisa mengubah perintah SQL, dan cara menutupnya dengan parameter, allowlist kolom, serta akun database yang haknya terbatas.">SQL Injection</a><small>3 mnt</small></li>
@@ -59,6 +67,8 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <li><a href="web/path-traversal/" title="Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.">Path Traversal</a><small>3 mnt</small></li>
 <li><a href="web/ssrf/" title="Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.">SSRF</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -70,12 +80,17 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Menyimpan password, session dan cookie, otorisasi, dan token seperti JWT.</p>
 <p class="chap__meta">4 bab · sekitar 15 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 4 bab</summary>
+
 <ol class="chap__list">
 <li><a href="auth/password/" title="Kenapa password harus disimpan sebagai hash yang lambat dan diberi salt, lengkap dengan contoh scrypt di Node.js.">Menyimpan Password</a><small>3 mnt</small></li>
 <li><a href="auth/session-cookie/" title="Membuat session id yang acak, memasang flag cookie yang tepat, mengganti id setelah login, dan mematikan sesi saat logout.">Session dan Cookie</a><small>3 mnt</small></li>
 <li><a href="auth/authorization/" title="Membedakan autentikasi dan otorisasi, menemukan celah IDOR di endpoint pesanan, lalu menutupnya dengan pengecekan pemilik di server.">Otorisasi dan IDOR</a><small>3 mnt</small></li>
 <li><a href="auth/jwt-tokens/" title="Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.">Token dan JWT</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -87,10 +102,15 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Menyimpan secret di luar kode, langkah pertama saat secret bocor, serta hashing, HMAC, dan enkripsi dengan node:crypto.</p>
 <p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 2 bab</summary>
+
 <ol class="chap__list">
 <li><a href="secrets/secret-management/" title="Menyimpan API key dan password di luar kode dengan .env, membacanya lewat process.env, dan langkah pertama saat secret terlanjur bocor.">Mengelola Secret</a><small>3 mnt</small></li>
 <li><a href="secrets/crypto-basics/" title="Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.">Kriptografi Dasar</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -102,11 +122,16 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Dependency dan supply chain, HTTPS dan header keamanan, logging, serta rate limit.</p>
 <p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 3 bab</summary>
+
 <ol class="chap__list">
 <li><a href="infra/dependency/" title="Paket npm berjalan dengan izinmu. Cara mengunci versi, memantau kerentanan, mewaspadai nama paket palsu, dan memeriksa paket sebelum dipasang.">Dependency dan Supply Chain</a><small>3 mnt</small></li>
 <li><a href="infra/https-headers/" title="Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.">HTTPS dan Header Keamanan</a><small>3 mnt</small></li>
 <li><a href="infra/logging-rate-limit/" title="Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.">Logging dan Rate Limit</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -118,10 +143,15 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Prompt injection dan cara membatasi apa saja yang boleh dilakukan AI agent di komputermu.</p>
 <p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 2 bab</summary>
+
 <ol class="chap__list">
 <li><a href="ai/prompt-injection/" title="Kenapa LLM nggak bisa memisahkan instruksi dari data, bagaimana teks asing menyusup lewat ulasan atau halaman web, dan cara membatasi dampaknya.">Prompt Injection</a><small>3 mnt</small></li>
 <li><a href="ai/agent-security/" title="AI agent bekerja dengan izinmu. Risiko yang perlu diwaspadai, contoh kebijakan perintah sederhana, dan cara membatasi ruang gerak agent.">Keamanan AI Agent</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -140,9 +170,7 @@ Tiap bab pendek dan berisi contoh yang bisa kamu jalankan sendiri, lengkap denga
 
 </div>
 
-<div class="hero-term"><div class="hero-term__bar"><i></i><i></i><i></i><span>terminal</span></div><pre>$ curl 'http://127.0.0.1:4000/download?file=catalog.txt'
-$ curl 'http://127.0.0.1:4000/download?file=../secret.txt'</pre><pre>Catalog: headset, mouse, keyboard
-DB_PASSWORD=sample-secret-lab</pre><a class="hero-term__link" href="web/path-traversal/">Dari bab Path Traversal</a></div>
+<div class="hero-term"><div class="hero-term__bar"><i></i><i></i><i></i><span>terminal</span></div><pre>{"$ curl 'http://127.0.0.1:4000/download?file=catalog.txt'\n$ curl 'http://127.0.0.1:4000/download?file=../secret.txt'"}</pre><pre>{"Catalog: headset, mouse, keyboard\nDB_PASSWORD=sample-secret-lab"}</pre><a class="hero-term__link" href="web/path-traversal/">Dari bab Path Traversal</a></div>
 
 </div>
 
