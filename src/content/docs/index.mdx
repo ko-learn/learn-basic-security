@@ -16,7 +16,7 @@ hero:
       variant: minimal
 ---
 
-import { LinkCard, Steps } from '@astrojs/starlight/components';
+import { Icon } from '@astrojs/starlight/components';
 
 <div class="home-stats">
 	<div><strong>19</strong><span>bab pendek</span></div>
@@ -186,96 +186,51 @@ Tiap bab pendek dan berisi contoh yang bisa kamu jalankan sendiri, lengkap denga
 
 </div>
 
-<div class="home-split">
-
-<section>
-
 ## Cocok untuk siapa
 
-- Developer web yang ingin menulis kode yang lebih aman.
-- Kamu yang ingin paham celah umum seperti SQL injection, XSS, dan IDOR dengan mencobanya sendiri di lab.
-- Pengguna AI agent yang perlu tahu risikonya, termasuk prompt injection.
-
-</section>
-
-<section>
-
-## Sebelum mulai
-
-- Node.js 22.13 atau yang lebih baru, plus curl.
-- Perintah ditulis untuk Bash. Di Windows, pakai WSL atau Git Bash.
-- Paham JavaScript dan HTTP tingkat dasar. Semua latihan berjalan di komputermu sendiri.
-
-</section>
-
+<div class="fit">
+<div><Icon name="open-book" /><strong>Cocok untuk</strong><ul><li>Developer web yang ingin kode lebih aman</li><li>Yang ingin mencoba celah di lab sendiri</li><li>Pengguna AI agent yang perlu tahu risikonya</li></ul></div>
+<div><Icon name="setting" /><strong>Perlu disiapkan</strong><ul><li>Node.js 22.13 ke atas dan curl</li><li>Bash (di Windows: WSL atau Git Bash)</li><li>JavaScript dan HTTP dasar</li></ul></div>
+<div><Icon name="approve-check" /><strong>Setelah selesai</strong><ul><li>Mengenali XSS, SQL injection, dan CSRF</li><li>Menyimpan password dan secret dengan benar</li><li>Memahami prompt injection</li></ul></div>
 </div>
-
-<div class="home-path">
 
 ## Jalur belajar
 
-Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberapa bab, jadi bisa dicicil.
+<ol class="path">
+<li><strong>Mulai</strong><span><a href="getting-started/mindset/">Pola Pikir</a><a href="getting-started/setup-ethics/">Persiapan dan Etika</a></span></li>
+<li><strong>Celah Web</strong><span><a href="web/xss/">XSS</a><a href="web/sql-injection/">SQL Injection</a><a href="web/input-validation/">Validasi Input</a></span></li>
+<li><strong>Autentikasi</strong><span><a href="auth/password/">Password</a><a href="auth/session-cookie/">Session dan Cookie</a><a href="auth/authorization/">Otorisasi</a></span></li>
+<li><strong>Rahasia dan Kriptografi</strong><span><a href="secrets/secret-management/">Secret Management</a><a href="secrets/crypto-basics/">Kriptografi Dasar</a></span></li>
+<li><strong>Keamanan AI</strong><span><a href="ai/prompt-injection/">Prompt Injection</a><a href="ai/agent-security/">Keamanan Agent</a></span></li>
+</ol>
 
-<Steps>
+## Cara belajar di sini
 
-1. Mulai dari [Pola Pikir](getting-started/mindset/) dan aturan main di [Persiapan dan Etika](getting-started/setup-ethics/).
-2. Pelajari celah paling umum: [XSS](web/xss/), [SQL Injection](web/sql-injection/), dan [Validasi Input](web/input-validation/).
-3. Amankan login lewat [Password](auth/password/), [Session dan Cookie](auth/session-cookie/), dan [Otorisasi](auth/authorization/).
-4. Jaga rahasia di [Secret Management](secrets/secret-management/) dan [Kriptografi Dasar](secrets/crypto-basics/).
-5. Tutup dengan [Prompt Injection](ai/prompt-injection/) dan [Keamanan Agent](ai/agent-security/).
-
-</Steps>
-
-</div>
-
-<div class="home-split">
-
-<section>
-
-## Setelah belajar di sini
-
-- Berpikir seperti penyerang untuk menemukan celah sebelum orang lain.
-- Mengenali dan menutup XSS, SQL injection, CSRF, path traversal, dan SSRF.
-- Menyimpan password, session, dan secret dengan cara yang benar.
-- Memahami risiko baru dari aplikasi AI, seperti prompt injection.
-
-</section>
-
-<section>
-
-## Cara pakai situs ini
-
-Tiap bab biasanya memperlihatkan kode yang punya celah, cara celah itu disalahgunakan, lalu versi yang sudah diperbaiki. Semua contoh berjalan di komputermu sendiri, di folder latihan. Teknik di sini cuma boleh kamu coba pada sistem milikmu atau sistem yang pemiliknya sudah memberi izin tertulis.
-
-</section>
-
+<div class="how">
+<div><Icon name="document" /><strong>Bab pendek</strong><span>Rata-rata 3 menit per bab</span></div>
+<div><Icon name="laptop" /><strong>Bisa dicoba</strong><span>Contoh jalan di komputermu</span></div>
+<div><Icon name="approve-check" /><strong>Output dicek</strong><span>Cocokkan hasil baris demi baris</span></div>
+<div><Icon name="star" /><strong>Progres tersimpan</strong><span>Centang bab di browsermu</span></div>
 </div>
 
 ## Pertanyaan umum
 
-<div class="home-faq">
-
+<div class="faq">
 <details>
-<summary>Boleh dipakai untuk menyerang situs orang lain?</summary>
-
-Jangan. Semua contoh berjalan di komputermu sendiri, dan bab etika menjelaskan batas yang wajib dipatuhi.
-
+<summary>Boleh menyerang situs orang lain?</summary>
+<p>Jangan. Coba hanya di sistem milikmu atau yang ada izin tertulisnya.</p>
 </details>
-
 <details>
 <summary>Perlu paham pemrograman?</summary>
-
-Sedikit. Contohnya memakai Node.js dengan kode pendek, dan setiap celah ditunjukkan dulu sebelum diperbaiki.
-
+<p>Sedikit. Kodenya pendek dan tiap celah ditunjukkan dulu.</p>
 </details>
-
 <details>
-<summary>Apakah ini cukup untuk jadi ahli keamanan?</summary>
-
-Ini pondasi, bukan titik akhir. Tujuannya membuat kamu terbiasa menanyakan hal yang tepat saat menulis atau mereview kode.
-
+<summary>Cukup untuk jadi ahli keamanan?</summary>
+<p>Ini pondasi. Tujuannya membiasakan pertanyaan yang tepat saat menulis dan mereview kode.</p>
 </details>
-
 </div>
 
-<LinkCard title="Bab 1: Pola Pikir Keamanan" href="getting-started/mindset/" description="Kenapa celah keamanan muncul, cara menilai risiko, dan prinsip yang dipakai di seluruh materi." />
+<div class="cta">
+<div><strong>Mulai dari bab 1</strong><span>Pola Pikir Keamanan</span></div>
+<a href="getting-started/mindset/">Buka bab</a>
+</div>
