@@ -87,8 +87,8 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 
 ### Mulai
 
-- [Pola Pikir Keamanan](getting-started/mindset/): Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.
-- [Lab dan Etika](getting-started/setup-ethics/): Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.
+- [Pola Pikir Keamanan](getting-started/mindset/)  Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.
+- [Lab dan Etika](getting-started/setup-ethics/)  Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.
 
 </section>
 
@@ -96,12 +96,12 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 
 ### Celah Web
 
-- [Validasi Input](web/input-validation/): Memeriksa input di server dengan allowlist, normalisasi, dan penolakan yang jelas, lewat endpoint pesanan yang diuji dengan curl.
-- [SQL Injection](web/sql-injection/): Bagaimana isian login bisa mengubah perintah SQL, dan cara menutupnya dengan parameter, allowlist kolom, serta akun database yang haknya terbatas.
-- [XSS](web/xss/): Cross-site scripting lewat kolom pencarian, cara meng-escape output sesuai konteks, dan lapis tambahan berupa CSP serta cookie HttpOnly.
-- [CSRF](web/csrf/): Bagaimana situs lain bisa menyuruh browser pengguna mengubah data di tokomu, dan cara menahannya dengan SameSite, token CSRF, dan pengecekan Origin.
-- [Path Traversal](web/path-traversal/): Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.
-- [SSRF](web/ssrf/): Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.
+- [Validasi Input](web/input-validation/)  Memeriksa input di server dengan allowlist, normalisasi, dan penolakan yang jelas, lewat endpoint pesanan yang diuji dengan curl.
+- [SQL Injection](web/sql-injection/)  Bagaimana isian login bisa mengubah perintah SQL, dan cara menutupnya dengan parameter, allowlist kolom, serta akun database yang haknya terbatas.
+- [XSS](web/xss/)  Cross-site scripting lewat kolom pencarian, cara meng-escape output sesuai konteks, dan lapis tambahan berupa CSP serta cookie HttpOnly.
+- [CSRF](web/csrf/)  Bagaimana situs lain bisa menyuruh browser pengguna mengubah data di tokomu, dan cara menahannya dengan SameSite, token CSRF, dan pengecekan Origin.
+- [Path Traversal](web/path-traversal/)  Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.
+- [SSRF](web/ssrf/)  Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.
 
 </section>
 
@@ -109,10 +109,10 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 
 ### Autentikasi
 
-- [Menyimpan Password](auth/password/): Kenapa password harus disimpan sebagai hash yang lambat dan diberi salt, lengkap dengan contoh scrypt di Node.js.
-- [Session dan Cookie](auth/session-cookie/): Membuat session id yang acak, memasang flag cookie yang tepat, mengganti id setelah login, dan mematikan sesi saat logout.
-- [Otorisasi dan IDOR](auth/authorization/): Membedakan autentikasi dan otorisasi, menemukan celah IDOR di endpoint pesanan, lalu menutupnya dengan pengecekan pemilik di server.
-- [Token dan JWT](auth/jwt-tokens/): Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.
+- [Menyimpan Password](auth/password/)  Kenapa password harus disimpan sebagai hash yang lambat dan diberi salt, lengkap dengan contoh scrypt di Node.js.
+- [Session dan Cookie](auth/session-cookie/)  Membuat session id yang acak, memasang flag cookie yang tepat, mengganti id setelah login, dan mematikan sesi saat logout.
+- [Otorisasi dan IDOR](auth/authorization/)  Membedakan autentikasi dan otorisasi, menemukan celah IDOR di endpoint pesanan, lalu menutupnya dengan pengecekan pemilik di server.
+- [Token dan JWT](auth/jwt-tokens/)  Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.
 
 </section>
 
@@ -120,8 +120,8 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 
 ### Rahasia dan Kriptografi
 
-- [Mengelola Secret](secrets/secret-management/): Menyimpan API key dan password di luar kode dengan .env, membacanya lewat process.env, dan langkah pertama saat secret terlanjur bocor.
-- [Kriptografi Dasar](secrets/crypto-basics/): Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.
+- [Mengelola Secret](secrets/secret-management/)  Menyimpan API key dan password di luar kode dengan .env, membacanya lewat process.env, dan langkah pertama saat secret terlanjur bocor.
+- [Kriptografi Dasar](secrets/crypto-basics/)  Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.
 
 </section>
 
@@ -129,9 +129,9 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 
 ### Infrastruktur
 
-- [Dependency dan Supply Chain](infra/dependency/): Paket npm berjalan dengan izinmu. Cara mengunci versi, memantau kerentanan, mewaspadai nama paket palsu, dan memeriksa paket sebelum dipasang.
-- [HTTPS dan Header Keamanan](infra/https-headers/): Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.
-- [Logging dan Rate Limit](infra/logging-rate-limit/): Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.
+- [Dependency dan Supply Chain](infra/dependency/)  Paket npm berjalan dengan izinmu. Cara mengunci versi, memantau kerentanan, mewaspadai nama paket palsu, dan memeriksa paket sebelum dipasang.
+- [HTTPS dan Header Keamanan](infra/https-headers/)  Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.
+- [Logging dan Rate Limit](infra/logging-rate-limit/)  Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.
 
 </section>
 
@@ -139,8 +139,8 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 
 ### Keamanan AI
 
-- [Prompt Injection](ai/prompt-injection/): Kenapa LLM nggak bisa memisahkan instruksi dari data, bagaimana teks asing menyusup lewat ulasan atau halaman web, dan cara membatasi dampaknya.
-- [Keamanan AI Agent](ai/agent-security/): AI agent bekerja dengan izinmu. Risiko yang perlu diwaspadai, contoh kebijakan perintah sederhana, dan cara membatasi ruang gerak agent.
+- [Prompt Injection](ai/prompt-injection/)  Kenapa LLM nggak bisa memisahkan instruksi dari data, bagaimana teks asing menyusup lewat ulasan atau halaman web, dan cara membatasi dampaknya.
+- [Keamanan AI Agent](ai/agent-security/)  AI agent bekerja dengan izinmu. Risiko yang perlu diwaspadai, contoh kebijakan perintah sederhana, dan cara membatasi ruang gerak agent.
 
 </section>
 
