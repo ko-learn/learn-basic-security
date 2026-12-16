@@ -1,17 +1,17 @@
 ---
-title: Path Traversal
-description: Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.
+title: "Path Traversal"
+description: "A download endpoint that can be used to climb out of its folder with ../, how to test it with curl, and how to fix it with path.resolve or a file allowlist."
 sidebar:
   order: 5
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Toko menyediakan katalog yang bisa diunduh, dan nama file-nya diambil dari URL: `/download?file=catalog.txt`. Kelihatannya sepele, sampai ada yang meminta file bernama `../secret.txt`.
+The shop offers a catalog that can be downloaded, and the file name comes from the URL: `/download?file=catalog.txt`. It looks trivial, until someone asks for a file named `../secret.txt`.
 
-## Endpoint unduhan yang menyambung nama file
+## A download endpoint that joins the file name
 
-Siapkan folder `shop` berisi file yang boleh diunduh, satu folder arsip lama di sebelahnya, dan satu file rahasia yang seharusnya nggak pernah keluar.
+Set up a `shop` folder holding the files that may be downloaded, an old archive folder next to it, and a secret file that should never get out.
 
 ```bash
 mkdir -p shop/downloads shop/old-downloads
@@ -28,7 +28,7 @@ find . -type f | sort
 ./secret.txt
 ```
 
-Server berikut menggabungkan folder `downloads` dengan nama file dari query string.
+The server below joins the `downloads` folder with the file name from the query string.
 
 ```js title="server.js"
 import http from 'node:http';
@@ -68,11 +68,11 @@ Catalog: headset, mouse, keyboard
 DB_PASSWORD=sample-secret-lab
 ```
 
-`path.join` menggabungkan `downloads` dengan `../secret.txt`, lalu `..` membawanya naik satu folder ke `shop`. Dengan `../` yang lebih banyak, request yang sama bisa mencapai file apa pun yang boleh dibaca proses Node, misalnya file konfigurasi atau `.env`.
+`path.join` joins `downloads` with `../secret.txt`, then `..` takes it up one folder to `shop`. With more `../`, the same request can reach any file that the Node process is allowed to read, for example a config file or `.env`.
 
-## curl merapikan path, tapi nggak menyentuh query
+## curl tidies the path, but not the query
 
-Saat menguji celah ini di server sendiri, ada jebakan kecil. curl dan browser merapikan `../` di bagian path URL sebelum request dikirim. Respons 404 server ini menampilkan URL yang benar-benar diterimanya:
+When testing this hole on your own server, there is a small trap. curl and browsers tidy up `../` in the path part of a URL before the request is sent. This server's 404 response shows the URL it actually received:
 
 ```bash
 curl http://127.0.0.1:4000/downloads/../secret.txt
@@ -84,11 +84,11 @@ not found: /secret.txt
 not found: /downloads/../secret.txt
 ```
 
-Tanpa `--path-as-is`, server cuma menerima `/secret.txt`, dan kamu bisa salah menyimpulkan bahwa server yang menyajikan file dari path URL sudah aman. Penyerang memakai tool yang mengirim byte persis seperti maunya, jadi uji juga dengan opsi itu. Nilai di query string nggak ikut dirapikan, karena itu `?file=../secret.txt` tadi sampai ke server apa adanya.
+Without `--path-as-is`, the server only receives `/secret.txt`, and you might wrongly conclude that a server serving files from the URL path is already safe. Attackers use tools that send the bytes exactly as they want, so test with that option too. The value in the query string isn't tidied, which is why the `?file=../secret.txt` from earlier reached the server as it was.
 
-## Perbaikan: resolve, lalu cek awalannya
+## The fix: resolve, then check the prefix
 
-`path.resolve` menghitung path absolut dan menghabiskan semua `..`. Path absolut seperti `/etc/passwd` bahkan menggantikan folder dasarnya. Setelah itu tinggal dicek apakah hasilnya masih berada di dalam folder `downloads`. Program berikut membandingkan dua cara mengecek awalan:
+`path.resolve` works out the absolute path and consumes every `..`. An absolute path like `/etc/passwd` even replaces the base folder. After that you only need to check whether the result is still inside the `downloads` folder. The program below compares two ways of checking the prefix:
 
 ```js
 import path from 'node:path';
@@ -111,7 +111,7 @@ catalog.txt                 true      true
 /etc/passwd                 false     false
 ```
 
-Baris ketiga menunjukkan kenapa `path.sep` wajib ikut. Path `shop/old-downloads/archive.txt` juga diawali teks `shop/downloads`, padahal letaknya di folder lain. Versi server yang sudah diperbaiki:
+The third line shows why `path.sep` has to be included. The path `shop/old-downloads/archive.txt` also starts with the text `shop/downloads`, even though it sits in another folder. The fixed version of the server:
 
 ```js title="server.js"
 import http from 'node:http';
@@ -157,15 +157,15 @@ file name rejected
 file name rejected
 ```
 
-Pengecekan dilakukan setelah `searchParams` men-decode nilainya, jadi `%2e%2e%2f` yang dikirim penyerang sudah berubah jadi `../` sebelum diperiksa.
+The check is done after `searchParams` has decoded the value, so the `%2e%2e%2f` an attacker sends has already turned into `../` before it is checked.
 
 <Aside type="caution">
-Pengecekan ini bekerja di level teks path. Kalau di dalam folder unduhan bisa ada symlink yang menunjuk ke luar, misalnya karena pengguna boleh mengunggah arsip, cek juga hasil `fs.realpath` dengan cara yang sama.
+This check works at the level of path text. If the downloads folder might hold a symlink that points outside, for example because users may upload archives, check the result of `fs.realpath` the same way too.
 </Aside>
 
-## Allowlist file dan zip slip
+## A file allowlist and zip slip
 
-Kalau daftar file-nya tetap, cara paling aman justru nggak menerima nama file sama sekali. URL cukup membawa id, misalnya `/download?id=catalog`, dan server memetakannya ke nama file yang ia tentukan sendiri.
+If the list of files is fixed, the safest way is not to accept a file name at all. The URL only carries an id, for example `/download?id=catalog`, and the server maps it to a file name that it decides itself.
 
 ```js
 const DOWNLOAD_FILES = new Map([
@@ -183,11 +183,11 @@ catalog -> catalog.txt
 ../secret.txt -> rejected
 ```
 
-Pola yang sama muncul saat mengekstrak arsip. Nama entri di dalam file zip ditentukan oleh pembuat arsipnya, dan bisa berisi `../../` atau path absolut. Kode ekstraksi yang menulis setiap entri ke `path.join(target, entri)` tanpa pengecekan bisa menimpa file di luar folder tujuan (zip slip). Obatnya sama: resolve path tiap entri dan cek awalannya sebelum menulis.
+The same pattern shows up when extracting archives. The names of entries inside a zip file are set by whoever made the archive, and can contain `../../` or an absolute path. Extraction code that writes every entry to `path.join(target, entry)` without a check can overwrite files outside the target folder (zip slip). The cure is the same: resolve the path of each entry and check its prefix before writing.
 
-## Ringkasan
+## Summary
 
-- Nama file dari pengguna yang disambung ke sebuah folder bisa keluar lewat `../` atau path absolut.
-- curl dan browser merapikan `../` di path URL, jadi uji juga dengan `--path-as-is`. Nilai query string dikirim apa adanya.
-- Perbaiki dengan `path.resolve` lalu cek awalannya terhadap folder dasar plus `path.sep`, atau petakan id ke daftar file yang tetap.
-- Ekstraksi arsip (zip slip) butuh pengecekan yang sama untuk setiap entri.
+- A file name from a user that is joined onto a folder can escape through `../` or an absolute path.
+- curl and browsers tidy `../` in the URL path, so test with `--path-as-is` too. Query string values are sent as they are.
+- Fix it with `path.resolve` and then check the prefix against the base folder plus `path.sep`, or map an id to a fixed list of files.
+- Archive extraction (zip slip) needs the same check for every entry.

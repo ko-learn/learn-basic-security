@@ -1,17 +1,17 @@
 ---
-title: Pola Pikir Keamanan
-description: Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.
+title: "The Security Mindset"
+description: "Why security holes appear, how to build a simple threat model, and the principles used throughout this material."
 sidebar:
   order: 1
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Seminggu setelah toko online-mu buka, masuk pesanan headset seharga Rp1.000, padahal harga di katalog Rp350.000. Nggak ada server yang dibobol. Kodenya berjalan persis seperti yang ditulis, dan justru di situ masalahnya.
+A week after your online shop opens, an order comes in for a headset at Rp1,000, when the catalog price is Rp350,000. No server was broken into. The code ran exactly as it was written, and that is the problem.
 
-## Celah lahir dari asumsi
+## Holes come from assumptions
 
-Kode checkout-nya kira-kira begini: halaman toko mengirim isi keranjang lengkap dengan harga, lalu server tinggal menjumlahkan.
+The checkout code looks roughly like this: the shop page sends the contents of the cart along with the prices, and the server just adds them up.
 
 ```js
 // the price is sent by the browser, the server just adds it up
@@ -41,13 +41,13 @@ normal : 590000
 changed: 241000
 ```
 
-Penulisnya berasumsi harga selalu datang dari halaman toko yang ia buat sendiri. Kenyataannya, siapa pun bisa menyalin request itu dari DevTools, mengganti angkanya, lalu mengirimnya lewat curl. Asumsi yang sama sering muncul soal pemanggil: endpoint yang "cuma dipakai halaman admin" tetap bisa dipanggil siapa saja yang tahu URL-nya.
+The author assumed the price always comes from the shop page they built themselves. In reality, anyone can copy that request from DevTools, change the number, and send it with curl. The same assumption often shows up about who is calling: an endpoint that is "only used by the admin page" can still be called by anyone who knows its URL.
 
-Garis antara bagian yang kamu kendalikan (server, database) dan bagian yang dikendalikan orang lain (browser, aplikasi di HP pengguna, layanan pihak ketiga) disebut **trust boundary**. Semua yang menyeberangi garis itu, entah body, query string, header, atau cookie, harus diperiksa ulang di server.
+The line between the parts you control (the server, the database) and the parts other people control (the browser, the app on a user's phone, third-party services) is called a **trust boundary**. Everything that crosses that line, whether a body, a query string, a header, or a cookie, has to be checked again on the server.
 
-## Harga ditentukan server
+## The server decides the price
 
-Versi yang benar cuma menerima id produk dan jumlah dari browser. Harganya dicari di katalog milik server.
+The correct version only accepts a product id and a quantity from the browser. The price is looked up in the server's own catalog.
 
 ```js
 const catalog = new Map([
@@ -85,35 +85,35 @@ total  : 590000
 rejected: unknown product: free-voucher
 ```
 
-Field `price: 1000` masih ikut terkirim, tapi fungsi ini nggak pernah membacanya, dan produk yang nggak ada di katalog langsung ditolak. Kode ini masih percaya pada `quantity`. Coba ganti jumlah mouse jadi `-2`, dan totalnya turun ke 110000. Lubang itu ditutup di bab [Validasi Input](../../web/input-validation/).
+The field `price: 1000` is still sent, but this function never reads it, and a product that isn't in the catalog is rejected right away. This code still trusts `quantity`, though. Try changing the mouse quantity to `-2`, and the total drops to 110000. That hole is closed in the chapter [Input Validation](../../web/input-validation/).
 
-## Threat model sederhana
+## A simple threat model
 
-Sebelum membuat fitur, jawab dulu tiga pertanyaan. Jawabannya disebut **threat model**, dan untuk toko kecil bentuknya bisa sesederhana ini:
+Before building a feature, answer three questions. The answers are called a **threat model**, and for a small shop it can be as simple as this:
 
-- Apa yang dilindungi: data pelanggan, nilai pesanan, akun admin.
-- Dari siapa: pembeli iseng yang mengubah request, bot yang mencoba ribuan password, sampai pegawai yang aksesnya terlalu luas.
-- Lewat pintu mana: form checkout, API, halaman admin, upload file, dan library pihak ketiga.
+- What is protected: customer data, the value of orders, admin accounts.
+- From whom: a curious buyer who edits requests, a bot that tries thousands of passwords, or an employee whose access is too wide.
+- Through which doors: the checkout form, the API, the admin page, file uploads, and third-party libraries.
 
-Dari situ kelihatan bagian mana yang perlu dijaga paling ketat. Checkout dan halaman admin jelas lebih berisiko daripada halaman "Tentang Kami".
+From that you can see which parts need the tightest guard. Checkout and the admin page are clearly riskier than the "About Us" page.
 
-## Kerahasiaan, integritas, ketersediaan
+## Confidentiality, integrity, availability
 
-Dampak sebuah celah biasanya diukur dengan tiga hal yang disingkat CIA. Confidentiality (kerahasiaan) dilanggar kalau Rani bisa membaca alamat Budi. Bug harga tadi menyerang integrity (integritas), karena data pesanan diubah oleh orang yang nggak berhak. Availability (ketersediaan) yang kena kalau toko lumpuh dibanjiri request tepat di hari promo.
+The impact of a hole is usually measured with three things abbreviated as CIA. Confidentiality is broken if Rani can read Budi's address. The price bug above attacks integrity, because order data was changed by someone who had no right to. Availability is hit when the shop goes down, flooded with requests on promo day.
 
-Banyak bab berikutnya membahas kategori dari OWASP Top 10, daftar risiko aplikasi web paling umum yang rutin diterbitkan komunitas OWASP.
+Many later chapters follow categories from the OWASP Top 10, a list of the most common web application risks that the OWASP community publishes regularly.
 
-## Tiga prinsip yang dipakai terus
+## Three principles used again and again
 
-Pertahanan yang baik disusun berlapis (defense in depth). Validasi input, query berparameter, dan akun database yang haknya terbatas saling menutupi, jadi satu lapis yang jebol belum langsung jadi bencana. Tiap komponen juga cukup diberi hak yang ia butuhkan (least privilege): aplikasi toko perlu menulis ke tabel pesanan, tapi nggak perlu bisa menghapus tabel. Terakhir, kondisi awalnya harus yang paling aman (secure defaults), misalnya endpoint baru tertutup sampai diberi izin dan mode debug mati di production.
+Good defense is built in layers (defense in depth). Input validation, parameterized queries, and a database account with limited rights cover for each other, so one broken layer isn't a disaster right away. Each component should also get only the rights it needs (least privilege): the shop application needs to write to the orders table, but it doesn't need to be able to drop tables. Last, the starting state should be the safest one (secure defaults), for example a new endpoint stays closed until it is given permission, and debug mode is off in production.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Kode buatan agent biasanya lancar di jalur normal, saat input wajar dan pengguna jujur. Setelah agent membuat endpoint, tanyakan: "apa yang terjadi kalau `quantity` bernilai `-5`, `price` diisi `1`, atau `product` nggak ada di katalog?" Lalu kirim sendiri request itu dengan curl. Jalankan juga `grep -rn "req.body" src/` dan periksa apakah ada harga, total, atau role yang diambil langsung dari body.
+<Aside type="tip" title="If an AI agent does the work">
+Code written by an agent usually runs fine on the normal path, when the input is reasonable and the user is honest. After the agent builds an endpoint, ask: "what happens if `quantity` is `-5`, `price` is set to `1`, or `product` isn't in the catalog?" Then send those requests yourself with curl. Also run `grep -rn "req.body" src/` and check whether any price, total, or role is taken straight from the body.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Celah sering lahir dari asumsi: input pasti wajar, dan pemanggilnya pasti halamanmu sendiri.
-- Data yang menyeberangi trust boundary diperiksa ulang di server, dan nilai penting seperti harga dihitung di server.
-- Threat model menjawab apa yang dilindungi, dari siapa, dan lewat pintu mana.
-- Dampak diukur dengan kerahasiaan, integritas, dan ketersediaan. Pertahanannya berlapis, dengan hak seminimal mungkin dan pengaturan awal yang aman.
+- Holes often come from assumptions: that the input is surely reasonable, and that the caller is surely your own page.
+- Data that crosses a trust boundary is checked again on the server, and important values like prices are worked out on the server.
+- A threat model answers what is protected, from whom, and through which doors.
+- Impact is measured by confidentiality, integrity, and availability. Defense comes in layers, with the fewest rights possible and safe starting settings.

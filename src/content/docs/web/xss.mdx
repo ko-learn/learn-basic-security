@@ -1,15 +1,15 @@
 ---
-title: XSS
-description: Cross-site scripting lewat kolom pencarian, cara meng-escape output sesuai konteks, dan lapis tambahan berupa CSP serta cookie HttpOnly.
+title: "XSS"
+description: "Cross-site scripting through a search box, how to escape output for each context, and the extra layers of CSP and HttpOnly cookies."
 sidebar:
   order: 3
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Halaman pencarian toko menampilkan ulang kata yang kamu ketik, misalnya "Hasil pencarian untuk: headset". Kalau kata itu ditempel ke HTML apa adanya, siapa pun bisa menyisipkan tag `<script>` lewat cross-site scripting (XSS), dan browser menjalankannya sebagai bagian dari halaman toko.
+The shop's search page shows back the word you typed, for example "Search results for: headset". If that word is pasted into HTML as it is, anyone can slip in a `<script>` tag through cross-site scripting (XSS), and the browser runs it as part of the shop's page.
 
-## Pencarian yang memantulkan input
+## A search that reflects input
 
 ```js title="server.js"
 import http from 'node:http';
@@ -26,7 +26,7 @@ http.createServer((req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-Opsi `--get --data-urlencode` membuat curl meng-encode karakter khusus lalu menaruhnya di query string.
+The option `--get --data-urlencode` makes curl encode special characters and put them in the query string.
 
 ```bash
 curl 'http://127.0.0.1:4000/search?q=headset'
@@ -38,13 +38,13 @@ curl --get --data-urlencode "q=<script>alert('hello')</script>" http://127.0.0.1
 <p>Search results for: <script>alert('hello')</script></p>
 ```
 
-Tag `<script>` itu sampai ke HTML dalam keadaan utuh. Kalau URL kedua dibuka di browser, script-nya berjalan di origin toko dengan akses yang sama seperti JavaScript milik toko sendiri: membaca isi halaman, mengirim request atas nama pengguna, atau membaca cookie yang nggak diberi `HttpOnly`. Penyerang cukup membuat korban mengklik link berisi payload, misalnya lewat chat.
+The `<script>` tag reaches the HTML intact. If the second URL is opened in a browser, the script runs in the shop's origin with the same access as the shop's own JavaScript: it can read the page, send requests on the user's behalf, or read cookies that don't have `HttpOnly`. The attacker only needs to get the victim to click a link containing the payload, for example through a chat.
 
-Jenis ini disebut reflected XSS, karena input langsung dipantulkan di response. Stored XSS lebih berbahaya: payload tersimpan di database, misalnya di ulasan produk, lalu tampil ke setiap pengunjung, termasuk admin. Ada juga DOM-based XSS, saat JavaScript di halaman sendiri memasukkan data dari URL seperti `location.hash` ke `innerHTML` tanpa lewat server.
+This kind is called reflected XSS, because the input is reflected straight back in the response. Stored XSS is more dangerous: the payload is saved in the database, for example in a product review, and then shown to every visitor, including the admin. There is also DOM-based XSS, when JavaScript on the page itself puts data from the URL, like `location.hash`, into `innerHTML` without going through the server.
 
-## Escape sebelum masuk HTML
+## Escape before it goes into HTML
 
-Setiap data yang masuk ke HTML harus di-escape, supaya karakter khusus berubah jadi entity dan tampil sebagai teks biasa. Ada lima karakter yang diganti, dan `&` harus paling awal. Kalau belakangan, `&` di dalam `&lt;` hasil penggantian sebelumnya ikut diganti lagi.
+Every piece of data that goes into HTML has to be escaped, so special characters turn into entities and show up as ordinary text. Five characters are replaced, and `&` must come first. If it comes later, the `&` inside the `&lt;` produced by an earlier replacement gets replaced again.
 
 ```js title="server.js"
 import http from 'node:http';
@@ -87,11 +87,11 @@ Content-Length: 79
 <p>Search results for: &lt;script&gt;alert(&#39;hello&#39;)&lt;/script&gt;</p>
 ```
 
-Browser sekarang menampilkan payload itu sebagai teks, tanpa menjalankannya. Header `Content-Security-Policy` jadi lapis kedua. Dengan `default-src 'self'`, browser cuma memuat script dari origin toko sendiri dan menolak script inline, jadi `<script>` yang lolos dari escaping pun nggak dijalankan. CSP tetap bukan pengganti escaping, karena kebijakan yang longgar, misalnya yang memuat `'unsafe-inline'`, hampir nggak menahan apa-apa. Header ini dibahas lagi bersama header keamanan lain di bab [HTTPS dan Header Keamanan](../../infra/https-headers/).
+The browser now shows the payload as text without running it. The `Content-Security-Policy` header is the second layer. With `default-src 'self'`, the browser only loads scripts from the shop's own origin and refuses inline scripts, so even a `<script>` that slips past escaping doesn't run. CSP still doesn't replace escaping, because a loose policy, for example one that includes `'unsafe-inline'`, holds back almost nothing. This header is covered again together with the other security headers in the chapter [HTTPS and Security Headers](../../infra/https-headers/).
 
-## Konteks menentukan cara escape
+## The context decides how to escape
 
-Fungsi `escapeHtml` cocok untuk teks di antara tag dan nilai atribut yang diapit tanda kutip. Di konteks lain aturannya berbeda. Misalnya, halaman produk menampilkan link ke situs penjual, dan alamatnya diisi sendiri oleh penjual:
+The `escapeHtml` function suits text between tags and attribute values wrapped in quotes. In other contexts the rules differ. For example, a product page shows a link to the seller's site, and the address is filled in by the seller:
 
 ```js
 function escapeHtml(text) {
@@ -131,21 +131,21 @@ plain https URL: https://example.test/shop
 <script>const data = {"search":"\u003c/script>\u003cscript>alert(1)\u003c/script>"};</script>
 ```
 
-Baris pertama menunjukkan bahwa `javascript:alert(1)` nggak mengandung satu pun karakter yang di-escape. Nilai itu masuk ke atribut `href` dalam keadaan utuh, dan link-nya menjalankan JavaScript saat diklik. Fungsi `safeUrl` memeriksa skemanya dengan `new URL()` dan cuma mengizinkan `http:` serta `https:`. Di dalam tag `<script>`, `JSON.stringify` belum cukup karena browser menutup elemen script begitu bertemu `</script>`, sekalipun letaknya di tengah string. Mengganti `<` dengan `\u003c` menutup jalan itu, dan JavaScript tetap membacanya sebagai karakter `<`. Nilai atribut juga harus selalu diapit tanda kutip, sebab tanpa kutip, spasi saja sudah cukup untuk memulai atribut baru.
+The first line shows that `javascript:alert(1)` contains not a single character that gets escaped. The value goes into the `href` attribute intact, and the link runs JavaScript when clicked. The `safeUrl` function checks the scheme with `new URL()` and only allows `http:` and `https:`. Inside a `<script>` tag, `JSON.stringify` isn't enough, because the browser closes the script element as soon as it meets `</script>`, even in the middle of a string. Replacing `<` with `<` shuts that road, and JavaScript still reads it as the character `<`. Attribute values should also always be wrapped in quotes, because without quotes a single space is enough to start a new attribute.
 
-## HttpOnly dan framework
+## HttpOnly and frameworks
 
-Cookie session yang diberi flag `HttpOnly` nggak bisa dibaca lewat `document.cookie`, jadi script hasil XSS nggak bisa mencurinya begitu saja. Dampaknya cuma berkurang, karena script itu masih bisa mengirim request dari halaman korban, dan browser tetap menyertakan cookie-nya.
+A session cookie with the `HttpOnly` flag can't be read through `document.cookie`, so a script from an XSS can't simply steal it. The impact is only reduced, because that script can still send requests from the victim's page, and the browser still attaches the cookie.
 
-React, Vue, dan template engine modern meng-escape nilai secara otomatis, jadi `{name}` di JSX atau `{{ name }}` di template Vue aman untuk teks. Pengaman itu hilang saat kamu memakai jalan pintas untuk HTML mentah: `innerHTML` di DOM, `dangerouslySetInnerHTML` di React, atau `v-html` di Vue. Kalau HTML dari pengguna memang harus tampil, misalnya deskripsi produk yang memakai huruf tebal, saring dulu dengan sanitizer yang terawat seperti DOMPurify, jangan dengan regex buatan sendiri.
+React, Vue, and modern template engines escape values automatically, so `{name}` in JSX or `{{ name }}` in a Vue template is safe for text. That protection disappears when you take the shortcuts for raw HTML: `innerHTML` in the DOM, `dangerouslySetInnerHTML` in React, or `v-html` in Vue. If HTML from users really does have to be displayed, for example a product description with bold text, filter it first with a maintained sanitizer like DOMPurify, not with a regex you wrote yourself.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Setelah agent mengubah frontend, jalankan `git diff | grep -nE "innerHTML|dangerouslySetInnerHTML|v-html"`. Tiap baris yang muncul butuh alasan yang jelas dan data yang sudah disaring. Isi juga setiap kolom input baru dengan `<b>tes</b>`: kalau hasilnya tampil tebal, input itu masuk ke HTML tanpa di-escape.
+<Aside type="tip" title="If an AI agent does the work">
+After an agent changes the frontend, run `git diff | grep -nE "innerHTML|dangerouslySetInnerHTML|v-html"`. Every line that turns up needs a clear reason and data that has been filtered. Also fill every new input box with `<b>test</b>`: if the result shows up bold, that input goes into HTML without being escaped.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- XSS terjadi saat input masuk ke HTML tanpa di-escape, sehingga browser menjalankannya sebagai script di origin-mu. Bentuknya bisa reflected, stored, atau DOM-based.
-- Escape `& < > " '` untuk teks dan atribut berkutip, cek skema URL, dan pakai `JSON.stringify` plus `\u003c` di dalam `<script>`.
-- CSP tanpa `'unsafe-inline'` dan cookie `HttpOnly` mengurangi dampak kalau ada yang lolos.
-- Framework meng-escape otomatis, kecuali lewat `innerHTML`, `dangerouslySetInnerHTML`, atau `v-html`.
+- XSS happens when input goes into HTML without being escaped, so the browser runs it as a script in your origin. It can be reflected, stored, or DOM-based.
+- Escape `& < > " '` for text and quoted attributes, check the URL scheme, and use `JSON.stringify` plus `<` inside `<script>`.
+- A CSP without `'unsafe-inline'` and `HttpOnly` cookies reduce the impact if something slips through.
+- Frameworks escape automatically, except through `innerHTML`, `dangerouslySetInnerHTML`, or `v-html`.

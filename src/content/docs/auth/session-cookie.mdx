@@ -1,17 +1,17 @@
 ---
-title: Session dan Cookie
-description: Membuat session id yang acak, memasang flag cookie yang tepat, mengganti id setelah login, dan mematikan sesi saat logout.
+title: "Sessions and Cookies"
+description: "Create a random session id, set the right cookie flags, replace the id after login, and kill the session on logout."
 sidebar:
   order: 2
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-HTTP nggak punya ingatan. Setelah Rani berhasil login, request berikutnya datang tanpa keterangan apa pun tentang siapa pengirimnya, jadi toko perlu menitipkan sesuatu di browser Rani yang dikirim balik di setiap request: sebuah cookie berisi session id.
+HTTP has no memory. After Rani logs in, the next request arrives with nothing saying who sent it, so the shop has to leave something in Rani's browser that is sent back on every request: a cookie holding a session id.
 
-## Id yang nggak bisa ditebak
+## An id that can't be guessed
 
-Session id berfungsi seperti kunci rumah. Siapa pun yang memegangnya dianggap pemilik akun, jadi id itu harus mustahil ditebak. Bandingkan dua cara membuatnya:
+A session id works like a house key. Whoever holds it is treated as the account owner, so the id has to be impossible to guess. Compare two ways of making one:
 
 ```js
 import { randomBytes } from 'node:crypto';
@@ -32,11 +32,11 @@ random id length: 43 characters from 256 bit
 only letters, digits, - and _? true
 ```
 
-Kalau Rani mendapat `session-1002`, dia bisa langsung mencoba `session-1001` dan `session-1003`. Id dari `randomBytes(32)` punya 256 bit acak. Panduan OWASP meminta entropi minimal 64 bit, dan banyak framework memakai 128 bit atau lebih, jadi 256 bit sudah sangat longgar. Id itu cuma penunjuk. Data sesinya (siapa user-nya, kapan habis) tetap disimpan di server.
+If Rani gets `session-1002`, she can try `session-1001` and `session-1003` right away. An id from `randomBytes(32)` has 256 random bits. OWASP's guidance asks for at least 64 bits of entropy, and many frameworks use 128 bits or more, so 256 bits is very generous. The id is only a pointer. The session data (who the user is, when it expires) stays on the server.
 
-## Flag pada cookie
+## Cookie flags
 
-Server di bawah membuat sesi saat login, menyimpannya di sebuah `Map`, lalu mengirim id-nya lewat header `Set-Cookie`:
+The server below creates a session at login, keeps it in a `Map`, then sends the id in a `Set-Cookie` header:
 
 ```js title="server.js"
 import { createServer } from 'node:http';
@@ -103,7 +103,7 @@ createServer(async (req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-Id-nya acak, jadi perintah berikut menggantinya dengan `<random>` sebelum ditampilkan:
+The id is random, so the command below replaces it with `<random>` before showing it:
 
 ```bash
 curl -si -d 'user=rani&password=palm-sugar-latte' http://127.0.0.1:4000/login \
@@ -114,11 +114,11 @@ curl -si -d 'user=rani&password=palm-sugar-latte' http://127.0.0.1:4000/login \
 Set-Cookie: sid=<random>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=1800
 ```
 
-Tiap atribut menutup satu jalan masuk. Dengan `HttpOnly`, JavaScript di halaman nggak bisa membaca cookie ini lewat `document.cookie`, jadi celah [XSS](../../web/xss/) nggak langsung berujung pada pencurian sesi. Cookie bertanda `Secure` cuma dikirim lewat HTTPS. Untuk request lintas situs, misalnya form POST dari situs lain seperti di bab [CSRF](../../web/csrf/), `SameSite=Lax` menahan cookie-nya, tapi cookie tetap terkirim saat user mengklik link biasa ke tokomu. Setelah 1800 detik, browser membuang cookie ini karena `Max-Age`. Server tetap mencatat `expires` sendiri, sebab orang yang sudah menyalin id-nya bisa terus mengirimnya meski browser sudah lupa.
+Each attribute shuts one door. With `HttpOnly`, JavaScript on the page can't read this cookie through `document.cookie`, so an [XSS](../../web/xss/) hole doesn't turn straight into session theft. A cookie marked `Secure` is only sent over HTTPS. For cross-site requests, for example a POST form from another site as in the chapter [CSRF](../../web/csrf/), `SameSite=Lax` holds the cookie back, but it is still sent when a user clicks an ordinary link to your shop. After 1800 seconds, the browser drops this cookie because of `Max-Age`. The server still records its own `expires`, because someone who already copied the id can keep sending it even after the browser has forgotten it.
 
-## Ganti id setelah login
+## Replace the id after login
 
-Misalkan penyerang berhasil menanam cookie `sid=planted-by-attacker` di browser Rani sebelum Rani login, misalnya lewat subdomain lain yang dia kuasai. Kalau server tetap memakai id itu setelah login, penyerang yang tahu id-nya ikut masuk sebagai Rani. Namanya session fixation, dan obatnya sederhana: buat id baru setiap kali login berhasil.
+Suppose an attacker manages to plant the cookie `sid=planted-by-attacker` in Rani's browser before she logs in, for example through another subdomain they control. If the server keeps using that id after login, the attacker who knows it gets in as Rani too. This is called session fixation, and the cure is simple: create a new id every time a login succeeds.
 
 ```bash
 curl -s -b 'sid=planted-by-attacker' -d 'user=rani&password=palm-sugar-latte' http://127.0.0.1:4000/login
@@ -130,11 +130,11 @@ hello, rani
 not logged in
 ```
 
-Login-nya berhasil, tapi id tanaman itu tetap nggak berarti apa-apa bagi server. Kalau mau menambah pengaman, beri cookie nama berawalan `__Host-`, misalnya `__Host-sid`. Browser cuma menerima cookie seperti itu kalau ada `Secure` dan `Path=/` tanpa atribut `Domain`, sehingga subdomain lain nggak bisa menimpanya.
+The login works, but the planted id still means nothing to the server. For an extra safeguard, give the cookie a name that starts with `__Host-`, for example `__Host-sid`. Browsers only accept a cookie like that if it has `Secure` and `Path=/` with no `Domain` attribute, so other subdomains can't overwrite it.
 
-## Logout harus terjadi di server
+## Logout has to happen on the server
 
-Menghapus cookie di browser saja belum cukup, karena salinan id yang sempat dicuri masih hidup. Server di atas menghapus sesi dari `Map` saat logout:
+Deleting the cookie in the browser isn't enough, because a copy of the id that was stolen earlier is still alive. The server above removes the session from the `Map` on logout:
 
 ```bash
 SID=$(curl -si -d 'user=rani&password=palm-sugar-latte' http://127.0.0.1:4000/login | grep -io 'sid=[^;]*' | cut -d= -f2)
@@ -149,15 +149,15 @@ goodbye
 not logged in
 ```
 
-Request terakhir memakai id yang sama persis, tapi server sudah melupakannya. Lakukan hal serupa saat password diganti: hapus semua sesi milik user itu, supaya orang yang sempat masuk dengan password lama ikut terlempar keluar.
+The last request uses exactly the same id, but the server has already forgotten it. Do the same thing when a password is changed: delete every session belonging to that user, so anyone who got in with the old password is thrown out too.
 
 <Aside type="caution">
-Pemilik browser bisa mengubah isi cookie sesukanya. Kalau server membaca `role=admin` atau `price=15000` dari cookie biasa, siapa pun bisa jadi admin atau menentukan harga sendiri lewat DevTools. Simpan data seperti itu di sesi di server, dan kirim id-nya saja ke browser.
+The owner of a browser can change a cookie's contents freely. If a server reads `role=admin` or `price=15000` from a plain cookie, anyone can become an admin or set their own price through DevTools. Keep that kind of data in the session on the server, and send only the id to the browser.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Session id dibuat dari `randomBytes`, lazimnya 128 bit atau lebih, sementara data sesinya tinggal di server.
-- Cookie sesi diberi `HttpOnly`, `Secure`, `SameSite`, dan umur terbatas, dan server tetap mengecek kedaluwarsanya sendiri.
-- Login yang berhasil selalu menghasilkan id baru, sehingga id yang ditanam penyerang nggak pernah aktif.
-- Logout dan ganti password mematikan sesi di server. Role, harga, dan data penting lain nggak boleh ikut di cookie.
+- A session id is made from `randomBytes`, usually 128 bits or more, while the session data stays on the server.
+- A session cookie gets `HttpOnly`, `Secure`, `SameSite`, and a limited life, and the server still checks expiry itself.
+- A successful login always produces a new id, so an id planted by an attacker never becomes active.
+- Logout and password changes kill the session on the server. Roles, prices, and other important data must not travel in the cookie.

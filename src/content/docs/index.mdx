@@ -1,17 +1,17 @@
 ---
 title: Learn Basic Security
-description: "Materi keamanan dasar aplikasi web dalam bahasa Indonesia: celah yang paling sering muncul, cara menutupnya, dan kebiasaan aman saat bekerja dengan AI agent."
+description: "Basic web application security: the most common flaws, how to close them, and safe habits when working with AI agents."
 template: splash
 hero:
-  tagline: Belajar keamanan aplikasi web lewat celah yang paling sering muncul. Tiap celah ditunjukkan dengan contoh kecil, lalu diperbaiki.
+  tagline: Learn web security through the flaws that show up most often. Each flaw is shown with a small example, then fixed.
   image:
     file: ../../assets/hero.svg
     alt: ""
   actions:
-    - text: Mulai belajar
+    - text: Start learning
       link: getting-started/mindset/
       icon: right-arrow
-    - text: Langsung ke SQL Injection
+    - text: Jump to SQL Injection
       link: web/sql-injection/
       variant: minimal
 ---
@@ -19,31 +19,31 @@ hero:
 import { Icon } from '@astrojs/starlight/components';
 
 <div class="home-stats">
-	<div><strong>21</strong><span>bab pendek</span></div>
-	<div><strong>6</strong><span>bagian materi</span></div>
-	<div><strong>86</strong><span>blok kode untuk dicoba</span></div>
+	<div><strong>21</strong><span>short chapters</span></div>
+	<div><strong>6</strong><span>sections</span></div>
+	<div><strong>86</strong><span>code blocks to try</span></div>
 </div>
 
-## Isi materi
+## What is inside
 
 <div class="home-chapters">
 
 <section class="chap" data-section="getting-started" data-total="2">
 <img class="chap__art" src="sections/getting-started.svg" alt="" width="240" height="96" loading="lazy" />
 
-### Mulai
+### Getting started
 
-<p class="chap__desc">Cara berpikir seperti penyerang tanpa jadi penyerang, menyiapkan lab latihan, dan batasan etis yang harus kamu pegang.</p>
-<p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
+<p class="chap__desc">How to think like an attacker without becoming one, setting up a practice lab, and the ethical limits you must keep.</p>
+<p class="chap__meta">2 chapters · about 5 min<em data-progress></em></p>
 
-<button type="button" class="chap__open" data-chap-open>Lihat 2 bab</button>
+<button type="button" class="chap__open" data-chap-open>View 2 chapters</button>
 
-<dialog class="chap__dialog" aria-label="Daftar bab Mulai">
-<form method="dialog" class="chap__dialog-head"><strong>Mulai</strong><button type="submit" aria-label="Tutup">&times;</button></form>
+<dialog class="chap__dialog" aria-label="Getting started chapters">
+<form method="dialog" class="chap__dialog-head"><strong>Getting started</strong><button type="submit" aria-label="Close">&times;</button></form>
 
 <ol class="chap__list">
-<li><a href="getting-started/mindset/" title="Kenapa celah keamanan muncul, cara menyusun threat model sederhana, dan prinsip yang dipakai di seluruh materi.">Pola Pikir Keamanan</a><small>3 mnt</small></li>
-<li><a href="getting-started/setup-ethics/" title="Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.">Lab dan Etika</a><small>3 mnt</small></li>
+<li><a href="getting-started/mindset/" title="Why security holes appear, how to build a simple threat model, and the principles used throughout this material.">The Security Mindset</a><small>3 min</small></li>
+<li><a href="getting-started/setup-ethics/" title="The legal and ethical limits when testing security, how to report a hole, and how to set up a practice lab on your own computer.">Lab and Ethics</a><small>3 min</small></li>
 </ol>
 
 </dialog>
@@ -53,24 +53,24 @@ import { Icon } from '@astrojs/starlight/components';
 <section class="chap" data-section="web" data-total="7">
 <img class="chap__art" src="sections/web.svg" alt="" width="240" height="96" loading="lazy" />
 
-### Celah Web
+### Web Flaws
 
-<p class="chap__desc">Validasi input, SQL injection, XSS, CSRF, path traversal, dan SSRF.</p>
-<p class="chap__meta">7 bab · sekitar 23 menit<em data-progress></em></p>
+<p class="chap__desc">Input validation, SQL injection, XSS, CSRF, path traversal, and SSRF.</p>
+<p class="chap__meta">7 chapters · about 23 min<em data-progress></em></p>
 
-<button type="button" class="chap__open" data-chap-open>Lihat 7 bab</button>
+<button type="button" class="chap__open" data-chap-open>View 7 chapters</button>
 
-<dialog class="chap__dialog" aria-label="Daftar bab Celah Web">
-<form method="dialog" class="chap__dialog-head"><strong>Celah Web</strong><button type="submit" aria-label="Tutup">&times;</button></form>
+<dialog class="chap__dialog" aria-label="Web Flaws chapters">
+<form method="dialog" class="chap__dialog-head"><strong>Web Flaws</strong><button type="submit" aria-label="Close">&times;</button></form>
 
 <ol class="chap__list">
-<li><a href="web/input-validation/" title="Memeriksa input di server dengan allowlist, normalisasi, dan penolakan yang jelas, lewat endpoint pesanan yang diuji dengan curl.">Validasi Input</a><small>3 mnt</small></li>
-<li><a href="web/sql-injection/" title="Bagaimana isian login bisa mengubah perintah SQL, dan cara menutupnya dengan parameter, allowlist kolom, serta akun database yang haknya terbatas.">SQL Injection</a><small>3 mnt</small></li>
-<li><a href="web/xss/" title="Cross-site scripting lewat kolom pencarian, cara meng-escape output sesuai konteks, dan lapis tambahan berupa CSP serta cookie HttpOnly.">XSS</a><small>3 mnt</small></li>
-<li><a href="web/csrf/" title="Bagaimana situs lain bisa menyuruh browser pengguna mengubah data di tokomu, dan cara menahannya dengan SameSite, token CSRF, dan pengecekan Origin.">CSRF</a><small>3 mnt</small></li>
-<li><a href="web/path-traversal/" title="Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.">Path Traversal</a><small>3 mnt</small></li>
-<li><a href="web/ssrf/" title="Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.">SSRF</a><small>3 mnt</small></li>
-<li><a href="web/file-upload/" title="Menerima berkas dari pengguna dengan aman dengan memeriksa tipe dan ukuran, nama yang dibuat server, penyimpanan di luar akar web, dan kenapa nama serta ekstensi dari klien nggak boleh dipercaya.">Keamanan Unggah Berkas</a><small>3 mnt</small></li>
+<li><a href="web/input-validation/" title="Check input on the server with an allowlist, normalization, and clear rejection, using an order endpoint tested with curl.">Input Validation</a><small>3 min</small></li>
+<li><a href="web/sql-injection/" title="How a login field can change a SQL command, and how to shut it down with parameters, a column allowlist, and a database account with limited rights.">SQL Injection</a><small>3 min</small></li>
+<li><a href="web/xss/" title="Cross-site scripting through a search box, how to escape output for each context, and the extra layers of CSP and HttpOnly cookies.">XSS</a><small>3 min</small></li>
+<li><a href="web/csrf/" title="How another site can make a user's browser change data in your shop, and how to hold it back with SameSite, CSRF tokens, and an Origin check.">CSRF</a><small>3 min</small></li>
+<li><a href="web/path-traversal/" title="A download endpoint that can be used to climb out of its folder with ../, how to test it with curl, and how to fix it with path.resolve or a file allowlist.">Path Traversal</a><small>3 min</small></li>
+<li><a href="web/ssrf/" title="A URL preview feature that can be told to open internal services, why text-based blocking fails, and how to check the destination address before the server fetches it.">SSRF</a><small>3 min</small></li>
+<li><a href="web/file-upload/" title="Accept files from users safely by checking type and size, generating names on the server, storing them outside the web root, and why the name and extension from the client can't be trusted.">File Upload Security</a><small>3 min</small></li>
 </ol>
 
 </dialog>
@@ -80,21 +80,21 @@ import { Icon } from '@astrojs/starlight/components';
 <section class="chap" data-section="auth" data-total="4">
 <img class="chap__art" src="sections/auth.svg" alt="" width="240" height="96" loading="lazy" />
 
-### Autentikasi
+### Authentication
 
-<p class="chap__desc">Menyimpan password, session dan cookie, otorisasi, dan token seperti JWT.</p>
-<p class="chap__meta">4 bab · sekitar 15 menit<em data-progress></em></p>
+<p class="chap__desc">Storing passwords, sessions and cookies, authorization, and tokens such as JWT.</p>
+<p class="chap__meta">4 chapters · about 15 min<em data-progress></em></p>
 
-<button type="button" class="chap__open" data-chap-open>Lihat 4 bab</button>
+<button type="button" class="chap__open" data-chap-open>View 4 chapters</button>
 
-<dialog class="chap__dialog" aria-label="Daftar bab Autentikasi">
-<form method="dialog" class="chap__dialog-head"><strong>Autentikasi</strong><button type="submit" aria-label="Tutup">&times;</button></form>
+<dialog class="chap__dialog" aria-label="Authentication chapters">
+<form method="dialog" class="chap__dialog-head"><strong>Authentication</strong><button type="submit" aria-label="Close">&times;</button></form>
 
 <ol class="chap__list">
-<li><a href="auth/password/" title="Kenapa password harus disimpan sebagai hash yang lambat dan diberi salt, lengkap dengan contoh scrypt di Node.js.">Menyimpan Password</a><small>3 mnt</small></li>
-<li><a href="auth/session-cookie/" title="Membuat session id yang acak, memasang flag cookie yang tepat, mengganti id setelah login, dan mematikan sesi saat logout.">Session dan Cookie</a><small>3 mnt</small></li>
-<li><a href="auth/authorization/" title="Membedakan autentikasi dan otorisasi, menemukan celah IDOR di endpoint pesanan, lalu menutupnya dengan pengecekan pemilik di server.">Otorisasi dan IDOR</a><small>3 mnt</small></li>
-<li><a href="auth/jwt-tokens/" title="Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.">Token dan JWT</a><small>3 mnt</small></li>
+<li><a href="auth/password/" title="Why passwords should be stored as slow, salted hashes, with a scrypt example in Node.js.">Storing Passwords</a><small>3 min</small></li>
+<li><a href="auth/session-cookie/" title="Create a random session id, set the right cookie flags, replace the id after login, and kill the session on logout.">Sessions and Cookies</a><small>3 min</small></li>
+<li><a href="auth/authorization/" title="Tell authentication from authorization, find an IDOR hole in an order endpoint, then close it with an owner check on the server.">Authorization and IDOR</a><small>3 min</small></li>
+<li><a href="auth/jwt-tokens/" title="Take a JWT apart, create and verify an HS256 token by hand, then learn the traps people often fall into when using one.">Tokens and JWT</a><small>3 min</small></li>
 </ol>
 
 </dialog>
@@ -104,20 +104,20 @@ import { Icon } from '@astrojs/starlight/components';
 <section class="chap" data-section="secrets" data-total="3">
 <img class="chap__art" src="sections/secrets.svg" alt="" width="240" height="96" loading="lazy" />
 
-### Rahasia dan Kriptografi
+### Secrets and Cryptography
 
-<p class="chap__desc">Menyimpan secret di luar kode, langkah pertama saat secret bocor, serta hashing, HMAC, dan enkripsi dengan node:crypto.</p>
-<p class="chap__meta">3 bab · sekitar 8 menit<em data-progress></em></p>
+<p class="chap__desc">Keeping secrets out of code, the first step when a secret leaks, plus hashing, HMAC, and encryption with node:crypto.</p>
+<p class="chap__meta">3 chapters · about 8 min<em data-progress></em></p>
 
-<button type="button" class="chap__open" data-chap-open>Lihat 3 bab</button>
+<button type="button" class="chap__open" data-chap-open>View 3 chapters</button>
 
-<dialog class="chap__dialog" aria-label="Daftar bab Rahasia dan Kriptografi">
-<form method="dialog" class="chap__dialog-head"><strong>Rahasia dan Kriptografi</strong><button type="submit" aria-label="Tutup">&times;</button></form>
+<dialog class="chap__dialog" aria-label="Secrets and Cryptography chapters">
+<form method="dialog" class="chap__dialog-head"><strong>Secrets and Cryptography</strong><button type="submit" aria-label="Close">&times;</button></form>
 
 <ol class="chap__list">
-<li><a href="secrets/secret-management/" title="Menyimpan API key dan password di luar kode dengan .env, membacanya lewat process.env, dan langkah pertama saat secret terlanjur bocor.">Mengelola Secret</a><small>3 mnt</small></li>
-<li><a href="secrets/crypto-basics/" title="Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.">Kriptografi Dasar</a><small>3 mnt</small></li>
-<li><a href="secrets/hashing-vs-encryption/" title="Membedakan hashing yang satu arah dari enkripsi yang bisa dibalik, memilih yang tepat untuk kata sandi, token, dan data yang harus dibaca lagi, dan kenapa hash cepat seperti SHA-256 nggak cocok untuk kata sandi.">Hashing atau Enkripsi?</a><small>3 mnt</small></li>
+<li><a href="secrets/secret-management/" title="Keep API keys and passwords out of the code with .env, read them through process.env, and know the first step when a secret has already leaked.">Managing Secrets</a><small>3 min</small></li>
+<li><a href="secrets/crypto-basics/" title="The difference between encoding, hashing, and encryption, then SHA-256, HMAC, and AES-256-GCM from node:crypto, including what happens when an IV is reused.">Cryptography Basics</a><small>3 min</small></li>
+<li><a href="secrets/hashing-vs-encryption/" title="Tell one-way hashing from reversible encryption, pick the right one for passwords, tokens, and data that must be read again, and see why fast hashes like SHA-256 don't suit passwords.">Hashing or Encryption?</a><small>3 min</small></li>
 </ol>
 
 </dialog>
@@ -127,20 +127,20 @@ import { Icon } from '@astrojs/starlight/components';
 <section class="chap" data-section="infra" data-total="3">
 <img class="chap__art" src="sections/infra.svg" alt="" width="240" height="96" loading="lazy" />
 
-### Infrastruktur
+### Infrastructure
 
-<p class="chap__desc">Dependency dan supply chain, HTTPS dan header keamanan, logging, serta rate limit.</p>
-<p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
+<p class="chap__desc">Dependencies and the supply chain, HTTPS and security headers, logging, and rate limiting.</p>
+<p class="chap__meta">3 chapters · about 10 min<em data-progress></em></p>
 
-<button type="button" class="chap__open" data-chap-open>Lihat 3 bab</button>
+<button type="button" class="chap__open" data-chap-open>View 3 chapters</button>
 
-<dialog class="chap__dialog" aria-label="Daftar bab Infrastruktur">
-<form method="dialog" class="chap__dialog-head"><strong>Infrastruktur</strong><button type="submit" aria-label="Tutup">&times;</button></form>
+<dialog class="chap__dialog" aria-label="Infrastructure chapters">
+<form method="dialog" class="chap__dialog-head"><strong>Infrastructure</strong><button type="submit" aria-label="Close">&times;</button></form>
 
 <ol class="chap__list">
-<li><a href="infra/dependency/" title="Paket npm berjalan dengan izinmu. Cara mengunci versi, memantau kerentanan, mewaspadai nama paket palsu, dan memeriksa paket sebelum dipasang.">Dependency dan Supply Chain</a><small>3 mnt</small></li>
-<li><a href="infra/https-headers/" title="Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.">HTTPS dan Header Keamanan</a><small>3 mnt</small></li>
-<li><a href="infra/logging-rate-limit/" title="Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.">Logging dan Rate Limit</a><small>3 mnt</small></li>
+<li><a href="infra/dependency/" title="npm packages run with your permissions. How to lock versions, watch for vulnerabilities, spot fake package names, and check a package before installing it.">Dependencies and Supply Chain</a><small>3 min</small></li>
+<li><a href="infra/https-headers/" title="Why every page needs HTTPS, how HSTS works, and the security headers an application sets, with checks using curl.">HTTPS and Security Headers</a><small>3 min</small></li>
+<li><a href="infra/logging-rate-limit/" title="Record security events without recording secrets, keep user error messages apart from the details in the log, and limit login attempts.">Logging and Rate Limiting</a><small>3 min</small></li>
 </ol>
 
 </dialog>
@@ -150,19 +150,19 @@ import { Icon } from '@astrojs/starlight/components';
 <section class="chap" data-section="ai" data-total="2">
 <img class="chap__art" src="sections/ai.svg" alt="" width="240" height="96" loading="lazy" />
 
-### Keamanan AI
+### AI Security
 
-<p class="chap__desc">Prompt injection dan cara membatasi apa saja yang boleh dilakukan AI agent di komputermu.</p>
-<p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
+<p class="chap__desc">Prompt injection and how to limit what an AI agent may do on your computer.</p>
+<p class="chap__meta">2 chapters · about 5 min<em data-progress></em></p>
 
-<button type="button" class="chap__open" data-chap-open>Lihat 2 bab</button>
+<button type="button" class="chap__open" data-chap-open>View 2 chapters</button>
 
-<dialog class="chap__dialog" aria-label="Daftar bab Keamanan AI">
-<form method="dialog" class="chap__dialog-head"><strong>Keamanan AI</strong><button type="submit" aria-label="Tutup">&times;</button></form>
+<dialog class="chap__dialog" aria-label="AI Security chapters">
+<form method="dialog" class="chap__dialog-head"><strong>AI Security</strong><button type="submit" aria-label="Close">&times;</button></form>
 
 <ol class="chap__list">
-<li><a href="ai/prompt-injection/" title="Kenapa LLM nggak bisa memisahkan instruksi dari data, bagaimana teks asing menyusup lewat ulasan atau halaman web, dan cara membatasi dampaknya.">Prompt Injection</a><small>3 mnt</small></li>
-<li><a href="ai/agent-security/" title="AI agent bekerja dengan izinmu. Risiko yang perlu diwaspadai, contoh kebijakan perintah sederhana, dan cara membatasi ruang gerak agent.">Keamanan AI Agent</a><small>3 mnt</small></li>
+<li><a href="ai/prompt-injection/" title="Why an LLM can't tell instructions from data, how text from outside slips in through a review or a web page, and how to limit the damage.">Prompt Injection</a><small>3 min</small></li>
+<li><a href="ai/agent-security/" title="An AI agent works with your permissions. The risks to watch for, a simple command policy as an example, and how to limit what an agent can reach.">AI Agent Security</a><small>3 min</small></li>
 </ol>
 
 </dialog>
@@ -175,11 +175,11 @@ import { Icon } from '@astrojs/starlight/components';
 
 <div class="home-sample__text">
 
-## Seperti ini isi babnya
+## What a chapter looks like
 
-Tiap bab berisi contoh yang bisa dijalankan, lengkap dengan output.
+Every chapter has examples you can run, with their output.
 
-<a class="sample-link" href="web/path-traversal/">Dari bab Path Traversal</a>
+<a class="sample-link" href="web/path-traversal/">From the chapter Path Traversal</a>
 
 </div>
 
@@ -187,51 +187,51 @@ Tiap bab berisi contoh yang bisa dijalankan, lengkap dengan output.
 
 </div>
 
-## Cocok untuk siapa
+## Who this is for
 
 <div class="fit">
-<div><Icon name="open-book" /><strong>Cocok untuk</strong><ul><li>Developer web yang ingin kode lebih aman</li><li>Yang ingin mencoba celah di lab sendiri</li><li>Pengguna AI agent yang perlu tahu risikonya</li></ul></div>
-<div><Icon name="setting" /><strong>Perlu disiapkan</strong><ul><li>Node.js 22.13 ke atas dan curl</li><li>Bash (di Windows: WSL atau Git Bash)</li><li>JavaScript dan HTTP dasar</li></ul></div>
-<div><Icon name="approve-check" /><strong>Setelah selesai</strong><ul><li>Mengenali XSS, SQL injection, dan CSRF</li><li>Menyimpan password dan secret dengan benar</li><li>Memahami prompt injection</li></ul></div>
+<div><Icon name="open-book" /><strong>Good for</strong><ul><li>Web developers who want safer code</li><li>Anyone who wants to try these flaws in their own lab</li><li>AI agent users who need to know the risks</li></ul></div>
+<div><Icon name="setting" /><strong>What you need</strong><ul><li>Node.js 22.13 or newer, and curl</li><li>Bash (on Windows: WSL or Git Bash)</li><li>Basic JavaScript and HTTP</li></ul></div>
+<div><Icon name="approve-check" /><strong>When you finish</strong><ul><li>Recognize XSS, SQL injection, and CSRF</li><li>Store passwords and secrets correctly</li><li>Understand prompt injection</li></ul></div>
 </div>
 
-## Jalur belajar
+## Learning path
 
 <ol class="path">
-<li><strong>Mulai</strong><span><a href="getting-started/mindset/">Pola Pikir</a><a href="getting-started/setup-ethics/">Persiapan dan Etika</a></span></li>
-<li><strong>Celah Web</strong><span><a href="web/xss/">XSS</a><a href="web/sql-injection/">SQL Injection</a><a href="web/input-validation/">Validasi Input</a><a href="web/file-upload/">Keamanan Unggah Berkas</a></span></li>
-<li><strong>Autentikasi</strong><span><a href="auth/password/">Password</a><a href="auth/session-cookie/">Session dan Cookie</a><a href="auth/authorization/">Otorisasi</a></span></li>
-<li><strong>Rahasia dan Kriptografi</strong><span><a href="secrets/secret-management/">Secret Management</a><a href="secrets/crypto-basics/">Kriptografi Dasar</a><a href="secrets/hashing-vs-encryption/">Hashing atau Enkripsi?</a></span></li>
-<li><strong>Keamanan AI</strong><span><a href="ai/prompt-injection/">Prompt Injection</a><a href="ai/agent-security/">Keamanan Agent</a></span></li>
+<li><strong>Getting started</strong><span><a href="getting-started/mindset/">The Security Mindset</a><a href="getting-started/setup-ethics/">Lab and Ethics</a></span></li>
+<li><strong>Web Flaws</strong><span><a href="web/xss/">XSS</a><a href="web/sql-injection/">SQL Injection</a><a href="web/input-validation/">Input Validation</a><a href="web/file-upload/">File Upload Security</a></span></li>
+<li><strong>Authentication</strong><span><a href="auth/password/">Storing Passwords</a><a href="auth/session-cookie/">Sessions and Cookies</a><a href="auth/authorization/">Authorization and IDOR</a></span></li>
+<li><strong>Secrets and Cryptography</strong><span><a href="secrets/secret-management/">Managing Secrets</a><a href="secrets/crypto-basics/">Cryptography Basics</a><a href="secrets/hashing-vs-encryption/">Hashing or Encryption?</a></span></li>
+<li><strong>AI Security</strong><span><a href="ai/prompt-injection/">Prompt Injection</a><a href="ai/agent-security/">AI Agent Security</a></span></li>
 </ol>
 
-## Cara belajar di sini
+## How learning works here
 
 <div class="how">
-<div><Icon name="document" /><strong>Bab pendek</strong><span>Rata-rata 3 menit per bab</span></div>
-<div><Icon name="laptop" /><strong>Bisa dicoba</strong><span>Contoh jalan di komputermu</span></div>
-<div><Icon name="approve-check" /><strong>Output dicek</strong><span>Cocokkan hasil baris demi baris</span></div>
-<div><Icon name="star" /><strong>Progres tersimpan</strong><span>Centang bab di browsermu</span></div>
+<div><Icon name="document" /><strong>Short chapters</strong><span>About 3 minutes each</span></div>
+<div><Icon name="laptop" /><strong>Runnable</strong><span>Examples run on your computer</span></div>
+<div><Icon name="approve-check" /><strong>Output checked</strong><span>Compare results line by line</span></div>
+<div><Icon name="star" /><strong>Progress saved</strong><span>Finished chapters get a tick in your browser</span></div>
 </div>
 
-## Pertanyaan umum
+## FAQ
 
 <div class="faq">
 <details>
-<summary>Boleh menyerang situs orang lain?</summary>
-<p>Jangan. Coba hanya di sistem milikmu atau yang ada izin tertulisnya.</p>
+<summary>Can I attack other people's sites?</summary>
+<p>No. Only try this on your own systems, or ones where you have written permission.</p>
 </details>
 <details>
-<summary>Perlu paham pemrograman?</summary>
-<p>Sedikit. Kodenya pendek dan tiap celah ditunjukkan dulu.</p>
+<summary>Do I need to know programming?</summary>
+<p>A little. The code is short and every flaw is shown first.</p>
 </details>
 <details>
-<summary>Cukup untuk jadi ahli keamanan?</summary>
-<p>Ini pondasi. Tujuannya membiasakan pertanyaan yang tepat saat menulis dan mereview kode.</p>
+<summary>Is this enough to become a security expert?</summary>
+<p>It is a foundation. The aim is to get you asking the right questions when you write and review code.</p>
 </details>
 </div>
 
 <div class="cta">
-<div><strong>Mulai dari bab 1</strong><span>Pola Pikir Keamanan</span></div>
-<a href="getting-started/mindset/">Buka bab</a>
+<div><strong>Start with chapter 1</strong><span>The Security Mindset</span></div>
+<a href="getting-started/mindset/">Open chapter</a>
 </div>

@@ -1,23 +1,23 @@
 ---
-title: HTTPS dan Header Keamanan
-description: Kenapa setiap halaman butuh HTTPS, cara kerja HSTS, dan header keamanan yang dipasang aplikasi, lengkap dengan pengecekannya lewat curl.
+title: "HTTPS and Security Headers"
+description: "Why every page needs HTTPS, how HSTS works, and the security headers an application sets, with checks using curl."
 sidebar:
   order: 2
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Budi belanja lewat Wi-Fi gratis di kedai kopi. Kalau toko masih memakai HTTP biasa, siapa pun yang mengendalikan jaringan itu bisa membaca setiap halaman yang Budi buka, dan bisa juga mengubahnya di tengah jalan.
+Budi shops over the free Wi-Fi at a coffee shop. If the store still uses plain HTTP, anyone who controls that network can read every page Budi opens, and can change it on the way too.
 
-## Semua halaman, bukan cuma login
+## Every page, not just login
 
-Orang sering mengira HTTPS cuma perlu di halaman login. Padahal TLS memberi dua jaminan untuk setiap request: isinya nggak bisa dibaca pihak di tengah jalan, dan isinya nggak bisa diubah tanpa ketahuan. Halaman produk yang dikirim lewat HTTP bisa disisipi script yang mencuri isi form checkout beberapa klik kemudian, atau nomor rekening di halaman pembayaran bisa ditukar. Sertifikat sekarang gratis lewat Let's Encrypt, jadi alasan untuk menunda hampir nggak ada.
+People often think HTTPS is only needed on the login page. But TLS gives two guarantees for every request: the contents can't be read by anyone in the middle, and the contents can't be changed without being noticed. A product page sent over HTTP can have a script slipped in that steals the checkout form a few clicks later, or the account number on a payment page can be swapped. Certificates are free now through Let's Encrypt, so there is almost no reason to put it off.
 
-Redirect dari `http://` ke `https://` masih menyisakan satu celah: request pertama tetap lewat HTTP. Header `Strict-Transport-Security` (HSTS) menutup celah itu untuk kunjungan berikutnya: browser diminta langsung memakai HTTPS untuk domain itu selama `max-age` detik, bahkan saat user mengetik `http://`. Browser cuma mematuhi header ini kalau diterima lewat HTTPS. Mulailah dengan `max-age` yang kecil, karena subdomain yang belum siap HTTPS bakal nggak bisa dibuka sama sekali begitu `includeSubDomains` aktif.
+A redirect from `http://` to `https://` still leaves one gap: the first request still goes over HTTP. The `Strict-Transport-Security` header (HSTS) closes that gap for later visits: the browser is told to use HTTPS for that domain right away for `max-age` seconds, even when the user types `http://`. Browsers only obey this header if they received it over HTTPS. Start with a small `max-age`, because a subdomain that isn't ready for HTTPS will become impossible to open once `includeSubDomains` is on.
 
-## Header dari aplikasi
+## Headers from the application
 
-Sebagian pertahanan lain dipasang lewat header yang dikirim aplikasi di setiap response. Server berikut memasangnya di satu tempat, sebelum handler apa pun berjalan:
+Some other defenses are set through headers that the application sends on every response. The server below sets them in one place, before any handler runs:
 
 ```js title="server.js"
 import { createServer } from 'node:http';
@@ -49,7 +49,7 @@ createServer((req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-Opsi `-I` meminta header-nya saja:
+The `-I` option asks for the headers only:
 
 ```bash
 curl -I http://127.0.0.1:4000/
@@ -69,7 +69,7 @@ Connection: keep-alive
 Keep-Alive: timeout=5
 ```
 
-Header seperti ini gampang hilang di halaman error atau file statis, jadi cek juga URL yang nggak ada:
+Headers like these are easy to lose on error pages or static files, so check a URL that doesn't exist too:
 
 ```bash
 curl -I http://127.0.0.1:4000/not-here | grep -iE '^(HTTP|content-security)'
@@ -80,25 +80,25 @@ HTTP/1.1 404 Not Found
 Content-Security-Policy: default-src 'self'; frame-ancestors 'none'
 ```
 
-## Arti tiap header
+## What each header means
 
-`Content-Security-Policy` memberi tahu browser dari mana saja script, gambar, dan style boleh dimuat. Dengan `default-src 'self'`, semua sumber harus berasal dari domain toko sendiri, dan script inline nggak dijalankan, termasuk script yang berhasil disisipkan lewat [XSS](../../web/xss/). Direktif `frame-ancestors 'none'` melarang halaman dimuat di dalam iframe situs lain, sehingga penyerang nggak bisa menumpuk tombol palsu di atas tombol "Bayar" (clickjacking). `X-Frame-Options: DENY` melakukan hal yang sama untuk browser lama.
+`Content-Security-Policy` tells the browser where scripts, images, and styles may be loaded from. With `default-src 'self'`, every source has to come from the shop's own domain, and inline scripts don't run, including a script that was slipped in through [XSS](../../web/xss/). The directive `frame-ancestors 'none'` forbids the page from being loaded inside another site's iframe, so an attacker can't stack a fake button over the "Pay" button (clickjacking). `X-Frame-Options: DENY` does the same for old browsers.
 
-Tanpa `nosniff`, browser kadang menebak jenis file dari isinya. Dengan header itu, file yang dikirim sebagai `text/plain`, misalnya hasil upload user, nggak akan dijalankan sebagai script. `Referrer-Policy` membatasi informasi yang ikut terkirim saat user pindah ke situs lain: cukup origin-nya, bukan URL lengkap yang mungkin memuat id pesanan. `Permissions-Policy` mematikan fitur browser yang memang nggak dipakai toko, jadi script pihak ketiga pun nggak bisa meminta akses kamera atau lokasi.
+Without `nosniff`, browsers sometimes guess a file's type from its contents. With that header, a file sent as `text/plain`, for example a user's upload, won't be run as a script. `Referrer-Policy` limits the information sent along when a user moves to another site: just the origin, not the full URL, which might hold an order id. `Permissions-Policy` turns off browser features the shop doesn't use, so even a third-party script can't ask for camera or location access.
 
 <Aside type="tip">
-CSP yang terlalu ketat bisa merusak halaman. Kirim dulu kebijakannya lewat `Content-Security-Policy-Report-Only`, lihat apa saja yang dilaporkan di console browser, baru ganti ke header yang sebenarnya.
+A CSP that is too strict can break a page. Send the policy first through `Content-Security-Policy-Report-Only`, see what gets reported in the browser console, then switch to the real header.
 </Aside>
 
-## Cookie Secure dan mixed content
+## Secure cookies and mixed content
 
-HTTPS di halaman belum menjamin cookie aman. Tanpa flag `Secure`, cookie sesi tetap ikut terkirim setiap kali browser membuka alamat `http://` di domain itu, dan penyerang di jaringan yang sama bisa memancing request seperti itu, misalnya lewat link di halaman HTTP lain. Bab [Session dan Cookie](../../auth/session-cookie/) membahas flag ini bersama `HttpOnly` dan `SameSite`.
+HTTPS on the page doesn't guarantee that cookies are safe. Without the `Secure` flag, a session cookie is still sent every time the browser opens an `http://` address on that domain, and an attacker on the same network can provoke such a request, for example through a link on another HTTP page. The chapter [Sessions and Cookies](../../auth/session-cookie/) covers this flag together with `HttpOnly` and `SameSite`.
 
-Masalah sejenis muncul di arah sebaliknya. Halaman HTTPS yang memuat script dari `http://` disebut mixed content, dan script itu diblokir browser karena bisa diubah di jalan. Perbaiki URL sumbernya jadi `https://`, atau tambahkan direktif `upgrade-insecure-requests` di CSP supaya browser otomatis meminta versi HTTPS-nya.
+A similar problem shows up in the opposite direction. An HTTPS page that loads a script from `http://` has mixed content, and the browser blocks that script because it could be changed on the way. Fix the source URL to `https://`, or add the directive `upgrade-insecure-requests` in the CSP so the browser asks for the HTTPS version automatically.
 
-## Ringkasan
+## Summary
 
-- HTTPS menjaga isi setiap halaman dari penyadapan dan perubahan, jadi pasang di seluruh situs dan kunci dengan HSTS.
-- CSP, `nosniff`, perlindungan iframe, `Referrer-Policy`, dan `Permissions-Policy` dipasang aplikasi di setiap response, termasuk halaman error.
-- `curl -I` cara cepat untuk memastikan header-nya benar-benar terkirim.
-- Cookie sesi butuh flag `Secure`, dan semua sumber di halaman HTTPS harus dimuat lewat HTTPS juga.
+- HTTPS protects the contents of every page from eavesdropping and tampering, so put it on the whole site and lock it in with HSTS.
+- CSP, `nosniff`, iframe protection, `Referrer-Policy`, and `Permissions-Policy` are set by the application on every response, including error pages.
+- `curl -I` is a quick way to make sure the headers are really sent.
+- A session cookie needs the `Secure` flag, and every resource on an HTTPS page has to be loaded over HTTPS too.

@@ -1,21 +1,21 @@
 ---
-title: Logging dan Rate Limit
-description: Mencatat event keamanan tanpa ikut mencatat rahasia, memisahkan pesan error untuk user dari detail di log, dan membatasi percobaan login.
+title: "Logging and Rate Limiting"
+description: "Record security events without recording secrets, keep user error messages apart from the details in the log, and limit login attempts."
 sidebar:
   order: 3
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Senin pagi, Budi melapor akunnya terasa aneh. Pertanyaan pertama tim toko: ada berapa percobaan login ke akun Budi selama akhir pekan, dan dari mana saja? Tanpa log yang rapi, jawabannya cuma tebakan.
+On Monday morning, Budi reports that his account feels strange. The shop team's first question: how many login attempts were made on Budi's account over the weekend, and from where? Without a tidy log, the answer is just a guess.
 
-## Event yang layak dicatat
+## Events worth recording
 
-Log keamanan berbeda dari log debugging. Isinya kejadian yang nanti ingin kamu telusuri: login gagal dan berhasil, akses yang ditolak, aksi admin, serta perubahan password atau email. Tulis tiap event sebagai satu baris JSON dengan field yang konsisten, misalnya `time`, `event`, `user`, dan `ip`, supaya log bisa dicari dan dihitung oleh mesin. OWASP Top 10 edisi 2021 bahkan punya kategori sendiri untuk kelalaian di sini, Security Logging and Monitoring Failures.
+A security log is different from a debugging log. It holds the events you will want to trace later: failed and successful logins, denied access, admin actions, and changes of password or email. Write each event as one line of JSON with consistent fields, for example `time`, `event`, `user`, and `ip`, so the log can be searched and counted by a machine. The 2021 edition of the OWASP Top 10 even has its own category for neglect here, Security Logging and Monitoring Failures.
 
-## Jangan sampai rahasia ikut tercatat
+## Don't let secrets get recorded
 
-Kebiasaan yang paling sering bikin bocor justru terlihat polos: `console.log(req.body)` saat debugging, lalu lupa dihapus. Isi body login berarti password, dan log biasanya dibaca lebih banyak orang daripada database. Fungsi berikut menyaring data sebelum masuk log:
+The habit that causes the most leaks looks innocent: `console.log(req.body)` while debugging, then forgetting to remove it. The body of a login request means a password, and logs are usually read by more people than the database. The function below filters data before it goes into the log:
 
 ```js
 const HIDDEN = new Set(['password', 'token', 'otp', 'authorization', 'cookie']);
@@ -39,11 +39,11 @@ console.log(JSON.stringify(redact(body)));
 {"email":"budi@example.test","password":"[hidden]","card":"**** 1111","note":"deliver in the evening"}
 ```
 
-Nomor kartu cukup dicatat empat digit terakhirnya, dan password hilang sama sekali. Fungsi seperti ini cuma jaring pengaman. Cara yang lebih aman tetap membangun isi log dari field yang kamu pilih sendiri, bukan dari objek request utuh.
+For a card number, only the last four digits are recorded, and the password disappears entirely. A function like this is only a safety net. The safer way is still to build the log contents from fields you pick yourself, not from the whole request object.
 
-## Batasi percobaan login
+## Limit login attempts
 
-Server berikut menghitung login gagal per IP dan per akun. Lima kegagalan dalam lima belas menit membuat request berikutnya dijawab `429 Too Many Requests`. Penghitung per IP menahan satu mesin yang mencoba banyak akun, sementara penghitung per akun menahan tebakan ke satu akun yang datang dari banyak IP.
+The server below counts failed logins per IP and per account. Five failures in fifteen minutes make the next request get a `429 Too Many Requests`. The per-IP counter holds back a single machine that tries many accounts, while the per-account counter holds back guesses against one account that come from many IPs.
 
 ```js title="server.js"
 import { createServer } from 'node:http';
@@ -111,7 +111,7 @@ createServer(async (req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-User selalu mendapat pesan yang sama, apa pun penyebab gagalnya, jadi penyerang nggak bisa memakai form login untuk mencari tahu user mana yang terdaftar. Penyebab sebenarnya tetap tersimpan di field `reason` di log. Enam tebakan berturut-turut ke akun Budi:
+The user always gets the same message, whatever the cause of the failure, so an attacker can't use the login form to find out which users are registered. The real cause is still kept in the `reason` field in the log. Six guesses in a row at Budi's account:
 
 ```bash
 for i in 1 2 3 4 5 6; do
@@ -128,11 +128,11 @@ HTTP/1.1 401 Unauthorized
 HTTP/1.1 429 Too Many Requests
 ```
 
-Tebakan keenam langsung dijawab 429 tanpa password-nya dicek sama sekali. Response itu juga membawa header `Retry-After: 900`, tanda bagi klien untuk menunggu 900 detik sebelum mencoba lagi.
+The sixth guess is answered with 429 right away, without its password being checked at all. That response also carries the header `Retry-After: 900`, a sign for the client to wait 900 seconds before trying again.
 
-## Harga sebuah lockout
+## The price of a lockout
 
-Sekarang Budi yang asli datang dengan password yang benar:
+Now the real Budi shows up with the right password:
 
 ```bash
 curl -d 'user=budi&password=pulled-tea-no-sugar' http://127.0.0.1:4000/login
@@ -146,15 +146,15 @@ Too many attempts. Try again later.
 {"time":"2026-12-11T13:38:31.584Z","event":"login_blocked","user":"budi","ip":"127.0.0.1"}
 ```
 
-Budi ikut tertolak. Itu sisi gelap penguncian akun: penyerang bisa sengaja mengunci akun orang lain cukup dengan menebak asal-asalan. Karena itu banyak aplikasi memilih jeda yang makin panjang di setiap kegagalan, batas per IP yang lebih ketat daripada batas per akun, atau verifikasi tambahan seperti MFA, alih-alih mengunci akun total. Penghitung di `Map` juga hilang saat server restart dan nggak terbagi antar-instance, jadi aplikasi yang jalan di beberapa server biasanya menyimpannya di Redis atau sejenisnya.
+Budi is turned away too. That is the dark side of locking accounts: an attacker can lock someone else's account on purpose just by guessing carelessly. That is why many applications choose a delay that grows with each failure, a per-IP limit that is tighter than the per-account limit, or extra verification like MFA, instead of locking the account completely. A counter in a `Map` also disappears when the server restarts and isn't shared between instances, so an application running on several servers usually keeps it in Redis or something similar.
 
 <Aside type="caution">
-Di belakang reverse proxy, `req.socket.remoteAddress` berisi IP proxy, sehingga semua user terlihat datang dari satu alamat. Baca IP asli dari header seperti `X-Forwarded-For` hanya kalau header itu diisi proxy milikmu sendiri, karena siapa pun bisa mengirim header itu langsung dari curl.
+Behind a reverse proxy, `req.socket.remoteAddress` holds the proxy's IP, so every user looks like they come from one address. Read the real IP from a header like `X-Forwarded-For` only when that header is filled in by your own proxy, because anyone can send that header straight from curl.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Catat login, akses yang ditolak, dan aksi admin sebagai baris JSON yang konsisten.
-- Password, token, dan nomor kartu lengkap nggak boleh masuk log. Bangun isi log dari field pilihan, dan pakai penyaring sebagai pengaman tambahan.
-- Beri user pesan error yang umum, dan simpan penyebab sebenarnya di log.
-- Batasi percobaan login per IP dan per akun dengan status 429, sambil menimbang risiko akun yang sengaja dikunci penyerang.
+- Record logins, denied access, and admin actions as consistent JSON lines.
+- Passwords, tokens, and full card numbers must not go into the log. Build the log contents from chosen fields, and use a filter as an extra safeguard.
+- Give users a general error message, and keep the real cause in the log.
+- Limit login attempts per IP and per account with status 429, while weighing the risk of an attacker deliberately locking accounts.

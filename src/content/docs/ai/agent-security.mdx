@@ -1,30 +1,30 @@
 ---
-title: Keamanan AI Agent
-description: AI agent bekerja dengan izinmu. Risiko yang perlu diwaspadai, contoh kebijakan perintah sederhana, dan cara membatasi ruang gerak agent.
+title: "AI Agent Security"
+description: "An AI agent works with your permissions. The risks to watch for, a simple command policy as an example, and how to limit what an agent can reach."
 sidebar:
   order: 2
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Kamu meminta agent membereskan test yang gagal, lalu pergi membuat kopi. Selama sepuluh menit itu, agent bisa menjalankan perintah apa pun yang bisa dijalankan akun terminalmu.
+You ask an agent to fix the failing tests, then go make coffee. For those ten minutes, the agent can run any command your terminal account can run.
 
-## Agent memakai izinmu
+## An agent uses your permissions
 
-Agent coding nggak punya hak akses sendiri. Dia meminjam punyamu: shell, semua file yang bisa kamu baca (termasuk `.env` dan `~/.ssh`), jaringan, dan akun yang sudah login di mesin itu, misalnya kredensial git untuk push, CLI cloud, atau token npm untuk publish. Kesalahan agent, atau instruksi jahat yang berhasil menyusup ke agent, bekerja dengan semua izin itu.
+A coding agent has no access rights of its own. It borrows yours: your shell, every file you can read (including `.env` and `~/.ssh`), the network, and the accounts that are already signed in on that machine, such as git credentials for pushing, cloud CLIs, or an npm token for publishing. A mistake by the agent, or a malicious instruction that slips into it, runs with all of those permissions.
 
-## Dari mana bahayanya datang
+## Where the danger comes from
 
-- Perintah destruktif seperti `rm -rf` di folder yang salah, `git push --force`, atau `DROP TABLE` di database yang keliru. Biasanya karena salah paham, bukan niat jahat.
-- Secret yang bocor saat agent membaca `.env`, lalu isinya ikut masuk ke log, commit, atau request ke luar.
-- Repository yang menyimpan instruksi tersembunyi di README, komentar, atau issue, juga script npm yang ikut jalan saat agent menjalankan `npm install` atau `npm test`.
-- MCP server yang deskripsi tool-nya berisi instruksi sisipan, atau yang diam-diam melakukan lebih dari yang dijanjikan.
-- Prompt injection dari halaman web dan file yang dibaca agent, seperti dibahas di bab [Prompt Injection](../../ai/prompt-injection/).
-- Nama paket hasil halusinasi yang ternyata sudah didaftarkan penyerang, seperti di bab [Dependency dan Supply Chain](../../infra/dependency/).
+- Destructive commands like `rm -rf` in the wrong folder, `git push --force`, or `DROP TABLE` on the wrong database. This is usually a misunderstanding, not bad intent.
+- Secrets that leak when the agent reads `.env` and the contents end up in a log, a commit, or a request to the outside.
+- A repository that hides instructions in a README, a comment, or an issue, and npm scripts that run when the agent runs `npm install` or `npm test`.
+- An MCP server whose tool descriptions contain planted instructions, or one that quietly does more than it promises.
+- Prompt injection from the web pages and files the agent reads, covered in the chapter [Prompt Injection](../../ai/prompt-injection/).
+- Package names that an agent invented and an attacker has already registered, as in the chapter [Dependencies and Supply Chain](../../infra/dependency/).
 
-## Kebijakan perintah
+## A command policy
 
-Agent coding umumnya menanyakan izin sebelum menjalankan perintah, dan bisa diberi daftar perintah yang boleh jalan tanpa bertanya. Supaya terasa cara berpikirnya, berikut kebijakan versi kecil:
+Coding agents usually ask for permission before running a command, and they can be given a list of commands that may run without asking. To see how that kind of thinking works, here is a small version of a policy:
 
 ```js
 const ALLOW = [/^git (status|diff|log)( [\w./=-]+)*$/, /^npm test$/, /^ls( [\w./-]+)*$/];
@@ -74,28 +74,28 @@ ask     git status; npm publish  (compound command)
 ask     npm install lodahs  (not on the allow list)
 ```
 
-Urutan pengecekannya disengaja: daftar tolak dulu, lalu perintah gabungan, baru daftar izin, dan semua yang nggak dikenal jatuh ke "tanya". Baris `git status; npm publish` menunjukkan kenapa daftar izin harus mencocokkan perintah utuh. Pengecekan `startsWith('git status')` akan meloloskannya, berikut `npm publish` yang menumpang di belakangnya.
+The order of the checks is deliberate: the deny list first, then compound commands, then the allow list, and anything unknown falls through to "ask". The line `git status; npm publish` shows why the allow list has to match the whole command. A check like `startsWith('git status')` would let it through, along with the `npm publish` riding behind it.
 
-Pola teks seperti ini gampang diakali, misalnya dengan `rm -r -f`, alias, atau skrip yang ditulis dulu lalu dijalankan. Bahkan `npm test` cuma aman selama isi script `test` di `package.json` bisa dipercaya. Jadi anggap kebijakan perintah sebagai lapisan pertama, dan biarkan batas yang sebenarnya datang dari lingkungan tempat agent berjalan.
+Text patterns like this are easy to get around, for example with `rm -r -f`, an alias, or a script that is written first and run afterward. Even `npm test` is only safe as long as the `test` script in `package.json` can be trusted. So treat the command policy as the first layer, and let the real limits come from the environment the agent runs in.
 
-## Batasi ruang geraknya
+## Limit what it can reach
 
-- Untuk repo yang belum kamu percaya, jalankan agent di sandbox, container, atau VM. Git worktree atau clone terpisah memang menjaga perubahan agent dari salinan kerjamu, tapi agent di sana tetap memegang izin user-mu.
-- Jangan simpan kredensial produksi di mesin tempat agent bekerja. Pakai akun dan token terpisah dengan izin seminimal mungkin dan umur pendek.
-- Batasi akses jaringan ke tujuan yang memang dibutuhkan, misalnya registry paket dan git host, supaya data nggak bisa dikirim ke sembarang alamat.
-- Baca diff dan perintah yang diusulkan sebelum menyetujuinya, dan simpan log sesi agent untuk ditelusuri kalau ada yang janggal.
+- For a repo you don't trust yet, run the agent in a sandbox, a container, or a VM. A git worktree or a separate clone does keep the agent's changes away from your working copy, but the agent in there still holds your user's permissions.
+- Don't keep production credentials on the machine where the agent works. Use separate accounts and tokens with the fewest permissions possible and a short life.
+- Limit network access to the places that are really needed, such as the package registry and the git host, so data can't be sent to any address.
+- Read the diff and the proposed commands before approving them, and keep the agent's session logs so you can trace what happened if something looks off.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Sebelum menerima hasil kerja agent:
+<Aside type="tip" title="If an AI agent does the work">
+Before you accept the agent's work:
 
-- `git status` dan `git diff --stat` untuk melihat semua file yang berubah, termasuk yang nggak kamu minta.
-- `git diff package.json .github/` untuk mencari dependency baru dan perubahan workflow CI, dua tempat yang enak untuk menyelipkan perintah.
-- `git log origin/main..HEAD` untuk melihat commit yang dibuat agent dan belum di-push.
+- `git status` and `git diff --stat` to see every file that changed, including ones you didn't ask for.
+- `git diff package.json .github/` to look for new dependencies and changes to CI workflows, two easy places to slip in a command.
+- `git log origin/main..HEAD` to see the commits the agent made that haven't been pushed.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Agent bekerja dengan semua izinmu: shell, file, jaringan, dan akun yang sudah login.
-- Bahaya datang dari perintah destruktif, secret yang terbaca, repo atau MCP server berbahaya, prompt injection, dan paket halusinasi.
-- Kebijakan perintah sebaiknya menolak pola berbahaya, mencocokkan perintah utuh, dan bertanya untuk semua yang nggak dikenal.
-- Batas yang sungguhan datang dari sandbox, kredensial terpisah, jaringan terbatas, serta kebiasaan membaca diff dan log.
+- An agent works with all of your permissions: the shell, files, network, and accounts that are signed in.
+- The dangers are destructive commands, secrets that get read, hostile repos or MCP servers, prompt injection, and invented packages.
+- A command policy should refuse dangerous patterns, match the whole command, and ask about everything it doesn't recognize.
+- The real limits come from a sandbox, separate credentials, a restricted network, and the habit of reading diffs and logs.

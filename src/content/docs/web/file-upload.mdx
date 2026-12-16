@@ -1,21 +1,21 @@
 ---
-title: Keamanan Unggah Berkas
-description: Menerima berkas dari pengguna dengan aman dengan memeriksa tipe dan ukuran, nama yang dibuat server, penyimpanan di luar akar web, dan kenapa nama serta ekstensi dari klien nggak boleh dipercaya.
+title: "File Upload Security"
+description: "Accept files from users safely by checking type and size, generating names on the server, storing them outside the web root, and why the name and extension from the client can't be trusted."
 sidebar:
   order: 9
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Fitur unggah foto profil tampak sederhana, tapi berkas dari pengguna ialah salah satu pintu masuk serangan yang paling sering. Berkas yang dianggap gambar bisa berisi skrip, dan nama berkas bisa dipakai untuk menulis ke tempat yang nggak seharusnya.
+A profile photo upload looks simple, but files from users are one of the most common ways in for an attack. A file that is treated as an image can hold a script, and a file name can be used to write somewhere it shouldn't.
 
-## Jangan percaya yang dikirim klien
+## Don't trust what the client sends
 
-Nama berkas, tipe yang diklaim, dan ekstensi semuanya dikirim klien, dan semuanya bisa dipalsukan. Penyerang bisa mengunggah `shell.php` dengan tipe `image/png`. Semua pemeriksaan penting harus dilakukan server berdasarkan isi berkas, bukan klaim.
+The file name, the claimed type, and the extension are all sent by the client, and all of them can be forged. An attacker can upload `shell.php` with the type `image/png`. Every important check has to be done by the server based on the contents of the file, not on claims.
 
-## Periksa tipe dari isi
+## Check the type from the contents
 
-Banyak format punya tanda pengenal di awal berkas, disebut magic bytes. PNG selalu dimulai dengan deretan byte yang sama, dan JPEG juga. Server memeriksa awal berkas, bukan ekstensinya.
+Many formats have an identifying mark at the start of the file, called magic bytes. A PNG always starts with the same run of bytes, and so does a JPEG. The server checks the start of the file, not the extension.
 
 ```js
 const SIGNATURES = {
@@ -33,22 +33,22 @@ function detectType(buffer) {
 const realPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
 const fakeImage = Buffer.from('<?php system($_GET["c"]); ?>');
 
-console.log('berkas asli:', detectType(realPng));
-console.log('berkas palsu bernama foto.png:', detectType(fakeImage));
+console.log('real file:', detectType(realPng));
+console.log('fake file named photo.png:', detectType(fakeImage));
 ```
 
 ```text
-berkas asli: png
-berkas palsu bernama foto.png: null
+real file: png
+fake file named photo.png: null
 ```
 
-Skrip yang menyamar sebagai `foto.png` ketahuan karena awalnya bukan tanda pengenal PNG. Pemeriksaan ini bukan jaminan mutlak, tapi menyaring pemalsuan paling mudah. Untuk gambar, memproses ulang dengan pustaka gambar menghapus isi tersembunyi di dalamnya.
+A script disguised as `photo.png` gets caught because its start isn't the PNG marker. This check isn't an absolute guarantee, but it filters out the easiest forgeries. For images, processing them again with an image library removes any hidden content inside.
 
-## Buat nama sendiri
+## Make your own name
 
-Jangan pakai nama dari klien untuk menyimpan. Nama seperti `../../app/config.js` bisa menulis di luar folder tujuan (path traversal). Buat nama acak di server dan simpan nama asli hanya sebagai data.
+Don't use the client's name for storing. A name like `../../app/config.js` can write outside the target folder (path traversal). Create a random name on the server and keep the original name only as data.
 
-![Alur menerima berkas](../../../assets/diagrams/upload-flow.svg)
+![The flow of receiving a file](../../../assets/diagrams/upload-flow.svg)
 
 ```js
 import { randomUUID } from 'node:crypto';
@@ -58,36 +58,36 @@ const clientName = '../../etc/passwd.png';
 const storedName = `${randomUUID()}.png`;
 const target = path.join('/uploads', storedName);
 
-console.log('nama dari klien:', clientName);
+console.log('name from client:', clientName);
 console.log('jalur tujuan aman:', target.startsWith('/uploads/') && !target.includes('..'));
 ```
 
 ```text
-nama dari klien: ../../etc/passwd.png
+name from client: ../../etc/passwd.png
 jalur tujuan aman: false
 ```
 
-Dengan nama buatan server, jalur tujuan selalu berada di dalam folder unggahan. Ekstensi ditentukan oleh tipe yang kamu deteksi, bukan oleh klien.
+With a server-made name, the target path always stays inside the upload folder. The extension is decided by the type you detected, not by the client.
 
-## Batasi ukuran dan jumlah
+## Limit size and count
 
-Tanpa batas, satu pengguna bisa memenuhi disk atau memakan memori dengan berkas raksasa. Tetapkan ukuran maksimum per berkas, jumlah per pengguna, dan tolak lebih awal sebelum membaca seluruh isi.
+Without limits, one user can fill the disk or eat up memory with a huge file. Set a maximum size per file and a count per user, and reject early, before reading the whole contents.
 
-## Simpan dengan hati-hati
+## Store with care
 
-Simpan di luar akar web, atau di penyimpanan objek terpisah, supaya berkas unggahan nggak dieksekusi server. Sajikan lewat jalur yang menetapkan `Content-Type` yang benar dan header `X-Content-Type-Options: nosniff`, dan untuk berkas yang nggak seharusnya dibuka di peramban, tambahkan `Content-Disposition: attachment`.
+Store files outside the web root, or in separate object storage, so uploaded files aren't executed by the server. Serve them through a path that sets the correct `Content-Type` and the header `X-Content-Type-Options: nosniff`, and for files that shouldn't be opened in a browser, add `Content-Disposition: attachment`.
 
-## Pindai kalau perlu
+## Scan when needed
 
-Untuk aplikasi yang menerima dokumen dari publik, pertimbangkan pemindaian malware sebelum berkas dibagikan ke pengguna lain.
+For an application that accepts documents from the public, consider malware scanning before a file is shared with other users.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Periksa kode unggah buatan agent: apakah tipe dicek dari isi, nama dibuat server, ada batas ukuran, dan lokasi penyimpanan di luar akar web. Tolak yang memakai `file.name` dari klien langsung sebagai jalur tujuan.
+<Aside type="tip" title="If an AI agent does the work">
+Check the upload code an agent wrote: is the type checked from the contents, is the name made by the server, is there a size limit, and is the storage location outside the web root? Reject any code that uses the client's `file.name` directly as the target path.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Nama, tipe, dan ekstensi dari klien bisa dipalsukan, jadi jangan dipercaya.
-- Periksa tipe dari isi berkas, dan proses ulang gambar bila memungkinkan.
-- Buat nama berkas sendiri di server untuk mencegah path traversal.
-- Batasi ukuran, simpan di luar akar web, dan sajikan dengan header yang benar.
+- The name, type, and extension from the client can be forged, so don't trust them.
+- Check the type from the contents of the file, and process images again when possible.
+- Make the file name yourself on the server to prevent path traversal.
+- Limit the size, store outside the web root, and serve with the right headers.

@@ -1,17 +1,17 @@
 ---
-title: Token dan JWT
-description: Membongkar isi JWT, membuat dan memverifikasi token HS256 dengan tangan, lalu mengenali jebakan yang sering muncul saat memakainya.
+title: "Tokens and JWT"
+description: "Take a JWT apart, create and verify an HS256 token by hand, then learn the traps people often fall into when using one."
 sidebar:
   order: 4
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Aplikasi mobile toko nggak memakai cookie. Setelah login, server mengirim string panjang berisi tiga potongan yang dipisah titik, dan aplikasi menyertakannya di header `Authorization` pada setiap request. String itu JSON Web Token, atau JWT.
+The shop's mobile app doesn't use cookies. After login, the server sends back a long string made of three pieces separated by dots, and the app puts it in the `Authorization` header on every request. That string is a JSON Web Token, or JWT.
 
-## Tiga potongan yang bisa dibaca siapa saja
+## Three pieces anyone can read
 
-JWT paling cepat dipahami dengan membuatnya sendiri. Simpan dua fungsi berikut di `jwt.mjs`. Rahasianya sengaja ditulis di kode supaya hasilnya selalu sama; di aplikasi sungguhan, rahasia ini berupa minimal 32 byte acak yang dibaca dari environment.
+The fastest way to understand a JWT is to build one yourself. Save the two functions below in `jwt.mjs`. The secret is written in the code on purpose so the output is always the same; in a real application, the secret is at least 32 random bytes read from the environment.
 
 ```js title="jwt.mjs"
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -42,7 +42,7 @@ export function verify(token, now = Math.floor(Date.now() / 1000)) {
 }
 ```
 
-Program berikut membuat token untuk Rani dengan waktu yang dipatok, lalu membaca isinya tanpa memakai rahasia sama sekali:
+The next program creates a token for Rani with a fixed time, then reads its contents without using the secret at all:
 
 ```js
 import { createToken } from './jwt.mjs';
@@ -65,11 +65,11 @@ AbkKH7r7oGT1rGpkMIC149N5x0_QtLuyL9755_Np6GQ
 {"sub":"rani","role":"customer","iat":1767578400,"exp":1767582000}
 ```
 
-Dua potongan pertama cuma JSON yang di-encode dengan base64url, jadi siapa pun yang memegang token bisa membacanya, termasuk extension browser atau log yang ikut mencatat header. JWT jenis ini nggak dienkripsi, jadi jangan taruh alamat, nomor telepon, atau data rahasia lain di payload. Potongan ketiga berisi HMAC-SHA256 dari dua potongan pertama. Hanya pemegang rahasia yang bisa membuatnya, dan di situlah letak keamanan JWT. Angka `iat` dan `exp` berupa detik sejak 1 Januari 1970: token ini dibuat 5 Januari 2026 pukul 09.00 WIB dan berlaku satu jam.
+The first two pieces are just JSON encoded with base64url, so anyone holding the token can read them, including a browser extension or a log that records headers. This kind of JWT isn't encrypted, so don't put an address, a phone number, or other secret data in the payload. The third piece holds the HMAC-SHA256 of the first two. Only someone with the secret can produce it, and that is where the security of a JWT lies. The numbers `iat` and `exp` are seconds since 1 January 1970: this token was created on 5 January 2026 at 09:00 WIB and is valid for one hour.
 
-## Payload yang diubah
+## A changed payload
 
-Rani bisa saja mengganti `"role":"customer"` jadi `"role":"admin"`, meng-encode ulang payload-nya, dan memasang tanda tangan lama. Atau dia mengganti header jadi `alg: none` dan membuang tanda tangannya.
+Rani could change `"role":"customer"` to `"role":"admin"`, encode the payload again, and attach the old signature. Or she could change the header to `alg: none` and drop the signature.
 
 ```js
 import { createToken, verify } from './jwt.mjs';
@@ -104,21 +104,21 @@ alg changed to none: rejected (alg none rejected)
 original token, two hours later: rejected (token expired)
 ```
 
-Satu karakter yang berubah di payload sudah cukup membuat HMAC-nya beda total, dan Rani nggak bisa menghitung HMAC baru tanpa rahasia server.
+Changing a single character in the payload is enough to make the HMAC completely different, and Rani can't work out a new HMAC without the server's secret.
 
-## Jebakan yang sering muncul
+## Common traps
 
-Kode di atas sengaja melakukan beberapa hal yang sering terlewat:
+The code above deliberately does several things that people often miss:
 
-- Algoritmanya dipatok di server. Dulu beberapa library JWT menerima token tanpa tanda tangan selama header-nya menulis `alg: none`. Ada juga serangan algorithm confusion: server yang memakai RS256 dibujuk memakai HS256, dan public key-nya, yang memang bisa didapat siapa saja, dipakai sebagai rahasia HMAC.
-- Tanda tangan selalu diverifikasi. Banyak library punya fungsi `decode` yang cuma membaca payload tanpa memeriksa apa pun, dan fungsi itu sering dipakai karena salah paham.
-- `exp` wajib ada dan dicek. Token tanpa `exp` berlaku selamanya.
+- The algorithm is fixed on the server. Some JWT libraries used to accept a token with no signature as long as its header said `alg: none`. There is also the algorithm confusion attack: a server that uses RS256 is talked into using HS256, and its public key, which anyone can get, is used as the HMAC secret.
+- The signature is always verified. Many libraries have a `decode` function that only reads the payload without checking anything, and it often gets used by mistake.
+- `exp` must be present and checked. A token without `exp` is valid forever.
 
-Satu kelemahan bawaan JWT nggak bisa diatasi dengan kode verifikasi: token yang sudah keluar tetap sah sampai `exp`, bahkan setelah user logout atau mengganti password. Karena itu umur token biasanya dibuat pendek, misalnya 15 menit, lalu diperpanjang lewat refresh token yang dicatat di server dan bisa dicabut. Untuk aplikasi web biasa, session di server dari bab [Session dan Cookie](../../auth/session-cookie/) sering kali lebih sederhana.
+One built-in weakness of JWT can't be fixed with verification code: a token that has been issued stays valid until `exp`, even after the user logs out or changes their password. That is why token lifetimes are usually kept short, for example 15 minutes, then extended with a refresh token that is recorded on the server and can be revoked. For an ordinary web app, the server-side session from the chapter [Sessions and Cookies](../../auth/session-cookie/) is often simpler.
 
-## Di proyek sungguhan
+## In a real project
 
-Contoh buatan tangan tadi cuma untuk memahami cara kerjanya. Di proyek sungguhan, pakai library yang dirawat aktif, misalnya `jose`, dan sebutkan algoritma yang boleh secara eksplisit:
+The handmade example above is only for understanding how it works. In a real project, use a library that is actively maintained, such as `jose`, and name the allowed algorithms explicitly:
 
 ```js title="with jose"
 import { jwtVerify } from 'jose';
@@ -127,15 +127,15 @@ const key = new TextEncoder().encode(process.env.JWT_SECRET);
 const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'] });
 ```
 
-`jwtVerify` menolak token yang algoritmanya di luar daftar `algorithms`, tanda tangannya salah, atau `exp`-nya sudah lewat.
+`jwtVerify` rejects a token whose algorithm is outside the `algorithms` list, whose signature is wrong, or whose `exp` has passed.
 
 <Aside type="caution">
-Token di `localStorage` bisa dibaca script apa pun yang berjalan di halaman, termasuk script yang masuk lewat celah [XSS](../../web/xss/). Kalau token harus disimpan di browser, cookie `HttpOnly` lebih sulit dicuri, dengan konsekuensi kamu perlu memikirkan [CSRF](../../web/csrf/).
+A token in `localStorage` can be read by any script running on the page, including one that gets in through an [XSS](../../web/xss/) hole. If a token has to be stored in the browser, an `HttpOnly` cookie is harder to steal, but then you need to think about [CSRF](../../web/csrf/).
 </Aside>
 
-## Ringkasan
+## Summary
 
-- JWT terdiri dari header, payload, dan tanda tangan dalam base64url. Isinya bisa dibaca siapa saja, jadi jangan simpan data rahasia di sana.
-- Keamanannya bergantung pada tanda tangan: payload yang diubah atau `alg: none` harus ditolak.
-- Patok algoritma di server, verifikasi tanda tangan sebelum memakai isinya, dan selalu cek `exp`.
-- Token sulit dicabut sebelum kedaluwarsa, jadi buat umurnya pendek dan pakai library terawat seperti `jose`.
+- A JWT is made of a header, a payload, and a signature in base64url. Anyone can read the contents, so don't keep secret data in it.
+- Its security depends on the signature: a changed payload or `alg: none` must be rejected.
+- Fix the algorithm on the server, verify the signature before using the contents, and always check `exp`.
+- A token is hard to revoke before it expires, so keep its life short and use a maintained library like `jose`.

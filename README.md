@@ -22,12 +22,12 @@ The lessons are located in `src/content/docs/`, with one folder per section:
 
 | Folder | Topics |
 |---|---|
-| `getting-started/` | Security mindset, lab setup and ethics |
-| `web/` | Input validation, SQL injection, XSS, CSRF, path traversal, SSRF |
-| `auth/` | Password storage, sessions and cookies, authorization, tokens and JWT |
-| `secrets/` | Secret management, basic cryptography |
-| `infra/` | Dependencies and supply chain, HTTPS and security headers, logging and rate limiting |
-| `ai/` | Prompt injection, AI agent security |
+| `getting-started/` | The Security Mindset, Lab and Ethics |
+| `web/` | Input Validation, SQL Injection, XSS, CSRF, Path Traversal, SSRF, File Upload Security |
+| `auth/` | Storing Passwords, Sessions and Cookies, Authorization and IDOR, Tokens and JWT |
+| `secrets/` | Managing Secrets, Cryptography Basics, Hashing or Encryption? |
+| `infra/` | Dependencies and Supply Chain, HTTPS and Security Headers, Logging and Rate Limiting |
+| `ai/` | Prompt Injection, AI Agent Security |
 
 The order of chapters in the sidebar is controlled by `sidebar.order` in each file's frontmatter.
 

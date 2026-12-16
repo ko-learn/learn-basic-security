@@ -1,29 +1,29 @@
 ---
-title: Lab dan Etika
-description: Batasan hukum dan etika saat menguji keamanan, cara melaporkan celah, dan menyiapkan lab latihan di komputermu sendiri.
+title: "Lab and Ethics"
+description: "The legal and ethical limits when testing security, how to report a hole, and how to set up a practice lab on your own computer."
 sidebar:
   order: 2
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Setelah membaca bab [SQL Injection](../../web/sql-injection/) nanti, wajar kalau kamu penasaran mengetik tanda kutip di form login situs kampus atau aplikasi kantor. Tahan dulu. Tanpa izin, percobaan seperti itu bisa berujung ke masalah hukum, sebaik apa pun niatmu.
+After you read the chapter [SQL Injection](../../web/sql-injection/) later, it is natural to feel curious about typing a quote mark into the login form of your campus website or an office app. Hold off. Without permission, an attempt like that can end in legal trouble, however good your intentions are.
 
-## Izin dulu, baru menguji
+## Permission first, then testing
 
-Aturannya sederhana: uji hanya sistem milikmu sendiri, atau sistem yang pemiliknya sudah memberi izin tertulis. Izin yang baik menyebut ruang lingkupnya, yaitu aplikasi atau alamat mana yang boleh diuji, sampai kapan, dan teknik apa yang dilarang, misalnya membanjiri server dengan request.
+The rule is simple: test only your own systems, or systems whose owner has given written permission. Good permission names its scope, meaning which applications or addresses may be tested, until when, and which techniques are forbidden, for example flooding the server with requests.
 
-Sebagian besar negara punya aturan pidana untuk akses tanpa izin ke sistem komputer. Di Indonesia, mengakses komputer atau sistem elektronik milik orang lain tanpa hak termasuk tindak pidana, awalnya diatur dalam UU ITE dan sekarang juga dalam KUHP baru, dengan ancaman penjara atau denda. Alasan "cuma mencoba" atau "nggak ada data yang diambil" belum tentu menyelamatkanmu.
+Most countries have criminal laws against unauthorized access to computer systems. In Indonesia, accessing someone else's computer or electronic system without the right to do so is a crime, first regulated in the ITE Law and now in the new Criminal Code as well, with penalties of prison or fines. Saying "I was only trying" or "no data was taken" won't necessarily save you.
 
-## Kalau menemukan celah di sistem orang lain
+## If you find a hole in someone else's system
 
-Kadang celah ketemu tanpa dicari. Misalnya, kamu mengganti angka di URL pesananmu dan yang muncul malah pesanan orang lain. Berhenti di situ. Jangan diulang, jangan simpan data yang terlihat, dan jangan mencari tahu seberapa jauh celah itu bisa dipakai. Catat langkah yang membuatnya muncul, lalu laporkan secara privat ke pemiliknya. Banyak situs mencantumkan kontak keamanan di `/.well-known/security.txt`. Beri mereka waktu untuk memperbaiki sebelum kamu menceritakannya ke publik. Kebiasaan ini disebut responsible disclosure.
+Sometimes a hole turns up without being looked for. For example, you change the number in the URL of your order and someone else's order appears. Stop right there. Don't repeat it, don't keep the data you saw, and don't try to find out how far the hole can be used. Write down the steps that made it appear, then report it privately to the owner. Many sites list a security contact at `/.well-known/security.txt`. Give them time to fix it before you tell the public. This habit is called responsible disclosure.
 
-Perusahaan yang memang ingin diuji orang luar biasanya membuka program bug bounty, lengkap dengan daftar target, aturan main, dan imbalannya. Di luar target yang tertulis, statusnya kembali jadi akses tanpa izin.
+Companies that do want outsiders to test them usually run a bug bounty program, with a list of targets, rules, and rewards. Outside the written targets, you are back to unauthorized access.
 
-## Menyiapkan lab
+## Setting up the lab
 
-Semua latihan di situs ini berjalan di komputermu sendiri. Kamu butuh folder latihan, curl, dan Node.js 22.13 atau yang lebih baru, karena bab SQL injection memakai modul `node:sqlite` yang baru bisa dipakai tanpa flag mulai versi itu. Contohnya cuma memakai modul bawaan Node, jadi nggak ada paket yang perlu di-install. Perintahnya ditulis untuk Bash; di Windows, pakai WSL atau Git Bash.
+Every exercise on this site runs on your own computer. You need a practice folder, curl, and Node.js 22.13 or newer, because the SQL injection chapter uses the `node:sqlite` module, which can only be used without a flag from that version on. The examples use only Node's built-in modules, so there is nothing to install. The commands are written for Bash; on Windows, use WSL or Git Bash.
 
 ```bash
 mkdir -p ~/security-lab
@@ -31,15 +31,15 @@ cd ~/security-lab
 node --version
 ```
 
-Versi di komputermu boleh beda dengan hasil di bawah, asal minimal 22.13.
+The versions on your computer may differ from the results below, as long as Node is at least 22.13.
 
 ```text
 v24.18.0
 ```
 
-## Server pertama di port 4000
+## The first server on port 4000
 
-Simpan kode berikut sebagai `server.js` di folder lab. Server ini membalas setiap request dengan method dan URL yang ia terima.
+Save the code below as `server.js` in the lab folder. This server answers every request with the method and URL it received.
 
 ```js title="server.js"
 import http from 'node:http';
@@ -58,7 +58,7 @@ server.listen(4000, '127.0.0.1', () => {
 lab ready: { address: '127.0.0.1', family: 'IPv4', port: 4000 }
 ```
 
-Jalankan dengan `node server.js` dan biarkan terminalnya terbuka, lalu kirim request dari terminal kedua. Opsi `-i` membuat curl ikut menampilkan header response.
+Run it with `node server.js` and leave that terminal open, then send a request from a second terminal. The `-i` option makes curl show the response headers too.
 
 ```bash
 curl -i http://127.0.0.1:4000/hello
@@ -75,19 +75,19 @@ Content-Length: 45
 Hello from the lab. You requested GET /hello
 ```
 
-Argumen kedua di `listen` membuat server cuma menerima koneksi dari komputer itu sendiri lewat alamat loopback, dan `address: '127.0.0.1'` di baris siap tadi membuktikannya. Tanpa argumen itu, Node mendengarkan di semua network interface. Server yang sengaja dibuat rentan di bab-bab berikutnya jadi bisa dijangkau perangkat lain di jaringan yang sama, misalnya pengunjung lain di Wi-Fi kafe. Hentikan server dengan Ctrl+C sebelum menjalankan server bab berikutnya, karena sebagian besar memakai port 4000 juga.
+The second argument to `listen` makes the server accept connections only from the computer itself through the loopback address, and `address: '127.0.0.1'` in the ready line above proves it. Without that argument, Node listens on every network interface. A server that is deliberately made vulnerable in the later chapters would then be reachable by other devices on the same network, for example other visitors on a cafe's Wi-Fi. Stop the server with Ctrl+C before running the next chapter's server, because most of them use port 4000 too.
 
 <Aside type="caution">
-Jangan menjalankan contoh yang rentan di VPS atau server ber-IP publik, sekalipun sebentar. Bot pemindai menyisir alamat IP publik terus-menerus.
+Don't run the vulnerable examples on a VPS or a server with a public IP, even briefly. Scanner bots sweep public IP addresses all the time.
 </Aside>
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Saat meminta agent membuat server latihan, cek baris `listen`-nya dengan `grep -n "listen(" server.js`. Agent sering menulis `listen(3000)` tanpa host, yang artinya server mendengarkan di semua interface. Jangan juga menyuruh agent "mengetes keamanan" situs atau alamat IP yang bukan milikmu, karena request-nya berangkat dari koneksi dan identitasmu.
+<Aside type="tip" title="If an AI agent does the work">
+When you ask an agent to build a practice server, check its `listen` line with `grep -n "listen(" server.js`. Agents often write `listen(3000)` with no host, which means the server listens on every interface. Also don't tell an agent to "test the security" of a site or IP address that isn't yours, because the requests go out from your connection and under your identity.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Uji hanya sistem milikmu atau sistem dengan izin tertulis yang jelas lingkupnya. Di Indonesia, akses tanpa hak termasuk tindak pidana.
-- Celah yang ketemu tanpa sengaja dilaporkan secara privat tanpa digali lagi. Bug bounty cuma berlaku untuk target yang tertulis.
-- Lab-mu cukup folder latihan, curl, dan Node.js 22.13 ke atas.
-- Server latihan selalu di-bind ke `127.0.0.1` dan dihentikan dengan Ctrl+C setelah dipakai.
+- Test only your own systems, or systems with written permission whose scope is clear. In Indonesia, access without the right to it is a crime.
+- A hole found by accident is reported privately without digging further. A bug bounty only covers the written targets.
+- Your lab needs only a practice folder, curl, and Node.js 22.13 or newer.
+- A practice server is always bound to `127.0.0.1` and stopped with Ctrl+C after use.

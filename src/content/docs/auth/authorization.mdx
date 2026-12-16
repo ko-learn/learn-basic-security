@@ -1,21 +1,21 @@
 ---
-title: Otorisasi dan IDOR
-description: Membedakan autentikasi dan otorisasi, menemukan celah IDOR di endpoint pesanan, lalu menutupnya dengan pengecekan pemilik di server.
+title: "Authorization and IDOR"
+description: "Tell authentication from authorization, find an IDOR hole in an order endpoint, then close it with an owner check on the server."
 sidebar:
   order: 3
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Rani membuka detail pesanannya di `/orders/1`, lalu iseng mengganti angkanya jadi 2. Kalau yang muncul alamat rumah Budi, toko itu punya celah dari kategori yang menempati urutan pertama OWASP Top 10 sejak edisi 2021: Broken Access Control.
+Rani opens her order details at `/orders/1`, then on a whim changes the number to 2. If Budi's home address appears, the shop has a hole from the category that has been number one on the OWASP Top 10 since the 2021 edition: Broken Access Control.
 
-## Dua pertanyaan yang berbeda
+## Two different questions
 
-Autentikasi menjawab "kamu siapa?" lewat password, session, atau token. Setelah itu baru muncul pertanyaan otorisasi: "kamu boleh melakukan apa?". Banyak aplikasi sudah rapi di bagian pertama, lalu lupa bagian kedua. Server memastikan request datang dari user yang sudah login, tapi nggak pernah bertanya apakah data yang diminta memang milik user itu.
+Authentication answers "who are you?" through a password, a session, or a token. After that comes the authorization question: "what are you allowed to do?". Many applications get the first part right, then forget the second. The server makes sure the request comes from a logged-in user, but never asks whether the data requested belongs to that user.
 
-## Server yang percaya pada angka di URL
+## A server that trusts the number in the URL
 
-Di toko contoh ini, tiap user dikenali dari token di header `Authorization`. Endpoint `/orders/:id` mengecek token, lalu langsung mengembalikan pesanan yang diminta:
+In this example shop, each user is recognized by a token in the `Authorization` header. The endpoint `/orders/:id` checks the token, then returns the requested order right away:
 
 ```js title="server.js"
 import { createServer } from 'node:http';
@@ -56,7 +56,7 @@ createServer((req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-Opsi `-w` di curl menambahkan status code di ujung output:
+The `-w` option in curl adds the status code at the end of the output:
 
 ```bash
 curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/orders/1
@@ -68,11 +68,11 @@ curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0
 {"id":2,"owner":"budi","item":"Mouse x2","address":"12 Flamboyan St., Malang"} (200)
 ```
 
-Token Rani sah, jadi server menganggap semuanya beres, padahal baris kedua berisi alamat Budi. Pola ini punya nama sendiri, **IDOR** (Insecure Direct Object Reference): server memakai id dari request untuk mengambil objek tanpa mengecek hak akses. Id yang berurutan membuatnya makin gampang, karena tebakan berikutnya cukup ditambah satu.
+Rani's token is valid, so the server thinks everything is fine, even though the second line holds Budi's address. This pattern has its own name, **IDOR** (Insecure Direct Object Reference): the server uses an id from the request to fetch an object without checking access rights. Sequential ids make it easier still, because the next guess is just one more.
 
-## Cek pemilik di setiap request
+## Check the owner on every request
 
-Perbaikannya berupa aturan yang menjawab "bolehkah user ini melihat pesanan ini?" dan dipanggil di setiap request. Aturan itu ditulis sebagai daftar kondisi yang mengizinkan. Kalau nggak ada kondisi yang terpenuhi, jawabannya otomatis nggak boleh. Prinsip ini disebut deny by default.
+The fix is a rule that answers "may this user see this order?" and is called on every request. The rule is written as a list of conditions that allow access. If no condition is met, the answer is automatically no. This principle is called deny by default.
 
 ```js title="server.js"
 import { createServer } from 'node:http';
@@ -123,7 +123,7 @@ createServer((req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-Request yang sama diulang dengan token Rani dan Budi, ditambah satu id yang memang nggak ada:
+The same requests are repeated with Rani's token and Budi's, plus one id that doesn't exist:
 
 ```bash
 for token in token-rani token-budi; do
@@ -138,11 +138,11 @@ curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0
 {"error":"order not found"} (404)
 ```
 
-Budi masih bisa membuka pesanannya sendiri. Kalau data diambil dari database, pengecekan yang sama biasanya masuk ke query-nya, misalnya `WHERE id = ? AND owner = ?`, supaya data orang lain nggak pernah terbaca sejak awal.
+Budi can still open his own order. When data comes from a database, the same check usually goes into the query, for example `WHERE id = ? AND owner = ?`, so other people's data is never read in the first place.
 
-## 404 atau 403
+## 404 or 403
 
-Rani mendapat 404 untuk pesanan Budi, sama persis dengan jawaban untuk pesanan nomor 99. Kalau server menjawab 403, Rani jadi tahu bahwa pesanan nomor 2 ada, dan dengan mencoba nomor-nomor lain dia bisa menghitung berapa banyak pesanan yang masuk ke toko. Untuk halaman yang keberadaannya memang bukan rahasia, seperti halaman admin, 403 lebih jujur dan memudahkan debugging:
+Rani gets a 404 for Budi's order, exactly the same as the answer for order number 99. If the server answered 403, Rani would learn that order number 2 exists, and by trying other numbers she could count how many orders the shop receives. For a page whose existence isn't a secret anyway, like an admin page, 403 is more honest and makes debugging easier:
 
 ```bash
 curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/admin/orders
@@ -154,17 +154,17 @@ curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-sari' http://127.0.0
 [1,2] (200)
 ```
 
-Menyembunyikan tombol "Admin" dari menu Rani cuma mengubah tampilan. Rani tetap bisa memanggil `/admin/orders` langsung seperti curl di atas, jadi keputusan boleh atau nggaknya harus diambil di server.
+Hiding the "Admin" button from Rani's menu only changes how things look. Rani can still call `/admin/orders` directly, like the curl above, so the decision about what is allowed has to be made on the server.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-- Untuk tiap route baru di `git diff`, tanyakan user mana yang boleh memanggilnya, lalu pastikan jawabannya tertulis sebagai pengecekan di handler, bukan di komponen UI.
-- Panggil endpoint itu dengan token user lain, misalnya `curl -H 'Authorization: Bearer token-budi' http://127.0.0.1:4000/orders/1`. Hasilnya harus 404 atau 403, bukan data Rani.
-- Cari query yang mengambil data hanya dari id di URL, seperti `WHERE id = ?` tanpa syarat pemilik.
+<Aside type="tip" title="If an AI agent does the work">
+- For each new route in `git diff`, ask which users may call it, then make sure the answer is written as a check in the handler, not in a UI component.
+- Call the endpoint with another user's token, for example `curl -H 'Authorization: Bearer token-budi' http://127.0.0.1:4000/orders/1`. The result should be 404 or 403, not Rani's data.
+- Look for queries that fetch data using only the id in the URL, like `WHERE id = ?` with no owner condition.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Autentikasi memastikan siapa pengirim request. Otorisasi memutuskan apa yang boleh dia lakukan, dan keduanya harus dicek di server.
-- IDOR muncul saat server mengambil objek berdasarkan id dari request tanpa mengecek pemiliknya.
-- Tulis aturan akses sebagai kondisi yang mengizinkan, panggil di setiap request, dan tolak semua yang nggak cocok.
-- Jawab 404 kalau keberadaan data perlu disembunyikan, dan 403 untuk halaman yang memang diketahui ada.
+- Authentication confirms who sent the request. Authorization decides what they may do, and both have to be checked on the server.
+- IDOR happens when the server fetches an object by an id from the request without checking its owner.
+- Write access rules as conditions that allow, call them on every request, and refuse everything that doesn't match.
+- Answer 404 when the existence of the data needs to stay hidden, and 403 for pages that are known to exist.
