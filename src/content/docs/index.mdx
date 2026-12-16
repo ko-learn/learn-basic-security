@@ -19,7 +19,7 @@ hero:
 import { Icon } from '@astrojs/starlight/components';
 
 <div class="home-stats">
-	<div><strong>19</strong><span>bab pendek</span></div>
+	<div><strong>21</strong><span>bab pendek</span></div>
 	<div><strong>6</strong><span>bagian materi</span></div>
 	<div><strong>86</strong><span>blok kode untuk dicoba</span></div>
 </div>
@@ -50,15 +50,15 @@ import { Icon } from '@astrojs/starlight/components';
 
 </section>
 
-<section class="chap" data-section="web" data-total="6">
+<section class="chap" data-section="web" data-total="7">
 <img class="chap__art" src="sections/web.svg" alt="" width="240" height="96" loading="lazy" />
 
 ### Celah Web
 
 <p class="chap__desc">Validasi input, SQL injection, XSS, CSRF, path traversal, dan SSRF.</p>
-<p class="chap__meta">6 bab · sekitar 20 menit<em data-progress></em></p>
+<p class="chap__meta">7 bab · sekitar 23 menit<em data-progress></em></p>
 
-<button type="button" class="chap__open" data-chap-open>Lihat 6 bab</button>
+<button type="button" class="chap__open" data-chap-open>Lihat 7 bab</button>
 
 <dialog class="chap__dialog" aria-label="Daftar bab Celah Web">
 <form method="dialog" class="chap__dialog-head"><strong>Celah Web</strong><button type="submit" aria-label="Tutup">&times;</button></form>
@@ -70,6 +70,7 @@ import { Icon } from '@astrojs/starlight/components';
 <li><a href="web/csrf/" title="Bagaimana situs lain bisa menyuruh browser pengguna mengubah data di tokomu, dan cara menahannya dengan SameSite, token CSRF, dan pengecekan Origin.">CSRF</a><small>3 mnt</small></li>
 <li><a href="web/path-traversal/" title="Endpoint unduhan yang bisa dipakai keluar dari foldernya dengan ../, cara mengujinya dengan curl, dan perbaikan dengan path.resolve atau allowlist file.">Path Traversal</a><small>3 mnt</small></li>
 <li><a href="web/ssrf/" title="Fitur preview URL yang bisa disuruh membuka layanan internal, kenapa blokir berbasis teks gagal, dan cara mengecek alamat tujuan sebelum server mengambilnya.">SSRF</a><small>3 mnt</small></li>
+<li><a href="web/file-upload/" title="Menerima berkas dari pengguna dengan aman dengan memeriksa tipe dan ukuran, nama yang dibuat server, penyimpanan di luar akar web, dan kenapa nama serta ekstensi dari klien nggak boleh dipercaya.">Keamanan Unggah Berkas</a><small>3 mnt</small></li>
 </ol>
 
 </dialog>
@@ -100,15 +101,15 @@ import { Icon } from '@astrojs/starlight/components';
 
 </section>
 
-<section class="chap" data-section="secrets" data-total="2">
+<section class="chap" data-section="secrets" data-total="3">
 <img class="chap__art" src="sections/secrets.svg" alt="" width="240" height="96" loading="lazy" />
 
 ### Rahasia dan Kriptografi
 
 <p class="chap__desc">Menyimpan secret di luar kode, langkah pertama saat secret bocor, serta hashing, HMAC, dan enkripsi dengan node:crypto.</p>
-<p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
+<p class="chap__meta">3 bab · sekitar 8 menit<em data-progress></em></p>
 
-<button type="button" class="chap__open" data-chap-open>Lihat 2 bab</button>
+<button type="button" class="chap__open" data-chap-open>Lihat 3 bab</button>
 
 <dialog class="chap__dialog" aria-label="Daftar bab Rahasia dan Kriptografi">
 <form method="dialog" class="chap__dialog-head"><strong>Rahasia dan Kriptografi</strong><button type="submit" aria-label="Tutup">&times;</button></form>
@@ -116,6 +117,7 @@ import { Icon } from '@astrojs/starlight/components';
 <ol class="chap__list">
 <li><a href="secrets/secret-management/" title="Menyimpan API key dan password di luar kode dengan .env, membacanya lewat process.env, dan langkah pertama saat secret terlanjur bocor.">Mengelola Secret</a><small>3 mnt</small></li>
 <li><a href="secrets/crypto-basics/" title="Beda encoding, hashing, dan enkripsi, lalu SHA-256, HMAC, dan AES-256-GCM dari node:crypto, termasuk akibat memakai ulang IV.">Kriptografi Dasar</a><small>3 mnt</small></li>
+<li><a href="secrets/hashing-vs-encryption/" title="Membedakan hashing yang satu arah dari enkripsi yang bisa dibalik, memilih yang tepat untuk kata sandi, token, dan data yang harus dibaca lagi, dan kenapa hash cepat seperti SHA-256 nggak cocok untuk kata sandi.">Hashing atau Enkripsi?</a><small>3 mnt</small></li>
 </ol>
 
 </dialog>
@@ -197,9 +199,9 @@ Tiap bab berisi contoh yang bisa dijalankan, lengkap dengan output.
 
 <ol class="path">
 <li><strong>Mulai</strong><span><a href="getting-started/mindset/">Pola Pikir</a><a href="getting-started/setup-ethics/">Persiapan dan Etika</a></span></li>
-<li><strong>Celah Web</strong><span><a href="web/xss/">XSS</a><a href="web/sql-injection/">SQL Injection</a><a href="web/input-validation/">Validasi Input</a></span></li>
+<li><strong>Celah Web</strong><span><a href="web/xss/">XSS</a><a href="web/sql-injection/">SQL Injection</a><a href="web/input-validation/">Validasi Input</a><a href="web/file-upload/">Keamanan Unggah Berkas</a></span></li>
 <li><strong>Autentikasi</strong><span><a href="auth/password/">Password</a><a href="auth/session-cookie/">Session dan Cookie</a><a href="auth/authorization/">Otorisasi</a></span></li>
-<li><strong>Rahasia dan Kriptografi</strong><span><a href="secrets/secret-management/">Secret Management</a><a href="secrets/crypto-basics/">Kriptografi Dasar</a></span></li>
+<li><strong>Rahasia dan Kriptografi</strong><span><a href="secrets/secret-management/">Secret Management</a><a href="secrets/crypto-basics/">Kriptografi Dasar</a><a href="secrets/hashing-vs-encryption/">Hashing atau Enkripsi?</a></span></li>
 <li><strong>Keamanan AI</strong><span><a href="ai/prompt-injection/">Prompt Injection</a><a href="ai/agent-security/">Keamanan Agent</a></span></li>
 </ol>
 

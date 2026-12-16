@@ -1,0 +1,91 @@
+---
+title: Keamanan Unggah Berkas
+description: Menerima berkas dari pengguna dengan aman dengan memeriksa tipe dan ukuran, nama yang dibuat server, penyimpanan di luar akar web, dan kenapa nama serta ekstensi dari klien nggak boleh dipercaya.
+sidebar:
+  order: 9
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Fitur unggah foto profil tampak sederhana, tapi berkas dari pengguna ialah salah satu pintu masuk serangan yang paling sering. Berkas yang dianggap gambar bisa berisi skrip, dan nama berkas bisa dipakai untuk menulis ke tempat yang nggak seharusnya.
+
+## Jangan percaya yang dikirim klien
+
+Nama berkas, tipe yang diklaim, dan ekstensi semuanya dikirim klien, dan semuanya bisa dipalsukan. Penyerang bisa mengunggah `shell.php` dengan tipe `image/png`. Semua pemeriksaan penting harus dilakukan server berdasarkan isi berkas, bukan klaim.
+
+## Periksa tipe dari isi
+
+Banyak format punya tanda pengenal di awal berkas, disebut magic bytes. PNG selalu dimulai dengan deretan byte yang sama, dan JPEG juga. Server memeriksa awal berkas, bukan ekstensinya.
+
+```js
+const SIGNATURES = {
+  png: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+  jpg: Buffer.from([0xff, 0xd8, 0xff]),
+};
+
+function detectType(buffer) {
+  for (const [type, sig] of Object.entries(SIGNATURES)) {
+    if (buffer.subarray(0, sig.length).equals(sig)) return type;
+  }
+  return null;
+}
+
+const realPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
+const fakeImage = Buffer.from('<?php system($_GET["c"]); ?>');
+
+console.log('berkas asli:', detectType(realPng));
+console.log('berkas palsu bernama foto.png:', detectType(fakeImage));
+```
+
+```text
+berkas asli: png
+berkas palsu bernama foto.png: null
+```
+
+Skrip yang menyamar sebagai `foto.png` ketahuan karena awalnya bukan tanda pengenal PNG. Pemeriksaan ini bukan jaminan mutlak, tapi menyaring pemalsuan paling mudah. Untuk gambar, memproses ulang dengan pustaka gambar menghapus isi tersembunyi di dalamnya.
+
+## Buat nama sendiri
+
+Jangan pakai nama dari klien untuk menyimpan. Nama seperti `../../app/config.js` bisa menulis di luar folder tujuan (path traversal). Buat nama acak di server dan simpan nama asli hanya sebagai data.
+
+```js
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+
+const clientName = '../../etc/passwd.png';
+const storedName = `${randomUUID()}.png`;
+const target = path.join('/uploads', storedName);
+
+console.log('nama dari klien:', clientName);
+console.log('jalur tujuan aman:', target.startsWith('/uploads/') && !target.includes('..'));
+```
+
+```text
+nama dari klien: ../../etc/passwd.png
+jalur tujuan aman: false
+```
+
+Dengan nama buatan server, jalur tujuan selalu berada di dalam folder unggahan. Ekstensi ditentukan oleh tipe yang kamu deteksi, bukan oleh klien.
+
+## Batasi ukuran dan jumlah
+
+Tanpa batas, satu pengguna bisa memenuhi disk atau memakan memori dengan berkas raksasa. Tetapkan ukuran maksimum per berkas, jumlah per pengguna, dan tolak lebih awal sebelum membaca seluruh isi.
+
+## Simpan dengan hati-hati
+
+Simpan di luar akar web, atau di penyimpanan objek terpisah, supaya berkas unggahan nggak dieksekusi server. Sajikan lewat jalur yang menetapkan `Content-Type` yang benar dan header `X-Content-Type-Options: nosniff`, dan untuk berkas yang nggak seharusnya dibuka di peramban, tambahkan `Content-Disposition: attachment`.
+
+## Pindai kalau perlu
+
+Untuk aplikasi yang menerima dokumen dari publik, pertimbangkan pemindaian malware sebelum berkas dibagikan ke pengguna lain.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Periksa kode unggah buatan agent: apakah tipe dicek dari isi, nama dibuat server, ada batas ukuran, dan lokasi penyimpanan di luar akar web. Tolak yang memakai `file.name` dari klien langsung sebagai jalur tujuan.
+</Aside>
+
+## Ringkasan
+
+- Nama, tipe, dan ekstensi dari klien bisa dipalsukan, jadi jangan dipercaya.
+- Periksa tipe dari isi berkas, dan proses ulang gambar bila memungkinkan.
+- Buat nama berkas sendiri di server untuk mencegah path traversal.
+- Batasi ukuran, simpan di luar akar web, dan sajikan dengan header yang benar.
