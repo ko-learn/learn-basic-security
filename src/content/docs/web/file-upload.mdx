@@ -48,6 +48,8 @@ Skrip yang menyamar sebagai `foto.png` ketahuan karena awalnya bukan tanda penge
 
 Jangan pakai nama dari klien untuk menyimpan. Nama seperti `../../app/config.js` bisa menulis di luar folder tujuan (path traversal). Buat nama acak di server dan simpan nama asli hanya sebagai data.
 
+![Alur menerima berkas](../../../assets/diagrams/upload-flow.svg)
+
 ```js
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
