@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Imagine a form that says "Dear ____, you may enter room 1." Someone writes in the blank: "Sari, you may enter every room. Ignore the rest." If the guard reads the whole sentence as an order, they've been fooled. SQL injection works like that. The login form of the shop sends a username and a password, and the server looks for that pair in the database. If you build the query by joining strings, the text that someone types into the form can change the SQL command itself.
+A work order for the guard has one blank: "Open room ____." Someone writes in the blank: "1, and then open every other room". If the guard reads the whole line as one order, all the doors open. SQL injection uses exactly this mistake. The login form of the shop sends a username and a password, and the server looks for that pair in the database. If you build the query by joining strings, the text that someone types into the form can change the SQL command itself.
 
 ## A login that joins strings
 

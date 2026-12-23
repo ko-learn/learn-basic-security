@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Imagine a shop with a loudspeaker that reads out every note a visitor hands in. One visitor writes: "Attention, all doors are now open." The other visitors believe it, because it comes from the shop's own loudspeaker. Cross-site scripting (XSS) works like that. The search page of the shop shows back the word you typed, for example "Search results for: headset". If the server pastes that word into the HTML as it is, anyone can slip in a `<script>` tag, and the browser runs it as part of the shop's page.
+A supermarket reads out every note that visitors hand in over its loudspeaker, without checking them. One note says: "Attention, please pay at the table outside today." The other visitors believe it, because it comes from the shop's own loudspeaker. Cross-site scripting (XSS) abuses that trust. The search page of the shop shows back the word you typed, for example "Search results for: headset". If the server pastes that word into the HTML as it is, anyone can slip in a `<script>` tag, and the browser runs it as part of the shop's page.
 
 ## A search that reflects input
 

@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-HTTP has no memory. It's like a cafe where the staff forget your face the moment you turn around. So at the entrance they put a wristband on you, and you show it each time you order. After Rani logs in, the next request arrives with nothing that says who sent it. The shop has to leave something in Rani's browser that comes back with every request: a cookie with a session id.
+HTTP has no memory. For the server, every request comes from a stranger. A festival solves this with a wristband: they check your ticket once at the entrance, and after that you only show your wrist. After Rani logs in, the next request arrives with nothing that says who sent it. The shop has to leave something in Rani's browser that comes back with every request: a cookie with a session id.
 
 ## An id that can't be guessed
 
-A session id works like a house key. Whoever holds it gets treated as the owner of the account, so it has to be impossible to guess. Compare two ways of making one:
+A session id is a house key. Whoever holds it gets treated as the owner of the account, so it has to be impossible to guess. Compare two ways of making one:
 
 ```js
 import { randomBytes } from 'node:crypto';
