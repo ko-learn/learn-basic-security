@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-The shop's mobile app doesn't use cookies. After login, the server sends back a long string made of three pieces separated by dots, and the app puts it in the `Authorization` header on every request. That string is a JSON Web Token, or JWT.
+Think of a concert ticket with a hologram. Anyone can read the name and the seat on it, but only the organizer can make the hologram, so the guard at the door trusts it. The mobile app of the shop doesn't use cookies. After login, the server sends back a long string made of three pieces with dots between them, and the app puts it in the `Authorization` header on every request. That string is a JSON Web Token, or JWT.
 
 ## Three pieces anyone can read
 
-The fastest way to understand a JWT is to build one yourself. Save the two functions below in `jwt.mjs`. The secret is written in the code on purpose so the output is always the same; in a real application, the secret is at least 32 random bytes read from the environment.
+The fastest way to understand a JWT is to build one yourself. Save the two functions below in `jwt.mjs`. We wrote the secret in the code on purpose, so the output is always the same. In a real application, the secret is at least 32 random bytes that you read from the environment.
 
 ```js title="jwt.mjs"
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -65,7 +65,7 @@ AbkKH7r7oGT1rGpkMIC149N5x0_QtLuyL9755_Np6GQ
 {"sub":"rani","role":"customer","iat":1767578400,"exp":1767582000}
 ```
 
-The first two pieces are just JSON encoded with base64url, so anyone holding the token can read them, including a browser extension or a log that records headers. This kind of JWT isn't encrypted, so don't put an address, a phone number, or other secret data in the payload. The third piece holds the HMAC-SHA256 of the first two. Only someone with the secret can produce it, and that is where the security of a JWT lies. The numbers `iat` and `exp` are seconds since 1 January 1970: this token was created on 5 January 2026 at 09:00 WIB and is valid for one hour.
+The first two pieces are just JSON encoded with base64url. Anyone who holds the token can read them, and that includes a browser extension or a log that records headers. This kind of JWT isn't encrypted, so don't put an address, a phone number, or other secret data in the payload. The third piece holds the HMAC-SHA256 of the first two. Only someone with the secret can produce it, and that's what makes a JWT secure. The numbers `iat` and `exp` are seconds since 1 January 1970. This token was created on 5 January 2026 at 09:00 WIB, and it's valid for one hour.
 
 ## A changed payload
 
@@ -104,21 +104,21 @@ alg changed to none: rejected (alg none rejected)
 original token, two hours later: rejected (token expired)
 ```
 
-Changing a single character in the payload is enough to make the HMAC completely different, and Rani can't work out a new HMAC without the server's secret.
+If Rani changes a single character in the payload, the HMAC becomes completely different. And without the server's secret, she can't work out a new one.
 
 ## Common traps
 
-The code above deliberately does several things that people often miss:
+The code above does several things on purpose that people often miss:
 
-- The algorithm is fixed on the server. Some JWT libraries used to accept a token with no signature as long as its header said `alg: none`. There is also the algorithm confusion attack: a server that uses RS256 is talked into using HS256, and its public key, which anyone can get, is used as the HMAC secret.
-- The signature is always verified. Many libraries have a `decode` function that only reads the payload without checking anything, and it often gets used by mistake.
-- `exp` must be present and checked. A token without `exp` is valid forever.
+- The server fixes the algorithm. Some JWT libraries used to accept a token with no signature, as long as its header said `alg: none`. There's also the algorithm confusion attack. An attacker talks a server that uses RS256 into using HS256, and then uses its public key, which anyone can get, as the HMAC secret.
+- The server always verifies the signature. Many libraries have a `decode` function that only reads the payload and checks nothing, and people often use it by mistake.
+- `exp` must be there, and the server must check it. A token without `exp` is valid forever.
 
-One built-in weakness of JWT can't be fixed with verification code: a token that has been issued stays valid until `exp`, even after the user logs out or changes their password. That is why token lifetimes are usually kept short, for example 15 minutes, then extended with a refresh token that is recorded on the server and can be revoked. For an ordinary web app, the server-side session from the chapter [Sessions and Cookies](../../auth/session-cookie/) is often simpler.
+JWT has one weakness that you can't fix with better checks. Once you've issued a token, it stays valid until `exp`, even after the user logs out or changes their password. That's why tokens usually live for a short time, for example 15 minutes. After that, the app gets a new one with a refresh token, which the server records and can revoke. For an ordinary web app, the server-side session from the chapter [Sessions and Cookies](../../auth/session-cookie/) is often simpler.
 
 ## In a real project
 
-The handmade example above is only for understanding how it works. In a real project, use a library that is actively maintained, such as `jose`, and name the allowed algorithms explicitly:
+We only built the example above by hand to show you how it works. In a real project, use a library that people actively maintain, such as `jose`, and name the algorithms you allow:
 
 ```js title="with jose"
 import { jwtVerify } from 'jose';
@@ -127,15 +127,14 @@ const key = new TextEncoder().encode(process.env.JWT_SECRET);
 const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'] });
 ```
 
-`jwtVerify` rejects a token whose algorithm is outside the `algorithms` list, whose signature is wrong, or whose `exp` has passed.
+`jwtVerify` rejects a token if its algorithm isn't in the `algorithms` list, if its signature is wrong, or if its `exp` has passed.
 
 <Aside type="caution">
-A token in `localStorage` can be read by any script running on the page, including one that gets in through an [XSS](../../web/xss/) hole. If a token has to be stored in the browser, an `HttpOnly` cookie is harder to steal, but then you need to think about [CSRF](../../web/csrf/).
+Any script that runs on the page can read a token in `localStorage`, including one that gets in through an [XSS](../../web/xss/) hole. If you have to store a token in the browser, an `HttpOnly` cookie is harder to steal, but then you need to think about [CSRF](../../web/csrf/).
 </Aside>
 
 ## Summary
 
-- A JWT is made of a header, a payload, and a signature in base64url. Anyone can read the contents, so don't keep secret data in it.
-- Its security depends on the signature: a changed payload or `alg: none` must be rejected.
-- Fix the algorithm on the server, verify the signature before using the contents, and always check `exp`.
-- A token is hard to revoke before it expires, so keep its life short and use a maintained library like `jose`.
+A JWT has a header, a payload, and a signature, all in base64url. Anyone can read what's in it, so don't put secret data there. Its security depends on the signature, so a server must reject a changed payload or `alg: none`. Fix the algorithm on the server, verify the signature before you use the contents, and always check `exp`.
+
+It's hard to revoke a token before it expires. So keep its life short, and use a maintained library like `jose`.

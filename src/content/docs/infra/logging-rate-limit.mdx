@@ -7,15 +7,15 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-On Monday morning, Budi reports that his account feels strange. The shop team's first question: how many login attempts were made on Budi's account over the weekend, and from where? Without a tidy log, the answer is just a guess.
+A shop with a security camera can answer "who came in on Saturday night?" A shop without one can only guess. On Monday morning, Budi reports that his account feels strange. The first question from the shop team is: how many times did someone try to log in to Budi's account over the weekend, and from where? Without a tidy log, the answer is just a guess.
 
 ## Events worth recording
 
-A security log is different from a debugging log. It holds the events you will want to trace later: failed and successful logins, denied access, admin actions, and changes of password or email. Write each event as one line of JSON with consistent fields, for example `time`, `event`, `user`, and `ip`, so the log can be searched and counted by a machine. The 2021 edition of the OWASP Top 10 even has its own category for neglect here, Security Logging and Monitoring Failures.
+A security log is different from a debugging log. It holds the events that you'll want to trace later: failed and successful logins, denied access, admin actions, and changes of password or email. Write each event as one line of JSON with the same fields every time, for example `time`, `event`, `user`, and `ip`. Then a program can search and count the log. Many teams forget this, and the 2021 edition of the OWASP Top 10 even has its own category for it, Security Logging and Monitoring Failures.
 
 ## Don't let secrets get recorded
 
-The habit that causes the most leaks looks innocent: `console.log(req.body)` while debugging, then forgetting to remove it. The body of a login request means a password, and logs are usually read by more people than the database. The function below filters data before it goes into the log:
+The habit that causes the most leaks looks harmless: you add `console.log(req.body)` while debugging, then forget to remove it. The body of a login request holds a password, and more people usually read the logs than the database. The function below filters data before it goes into the log:
 
 ```js
 const HIDDEN = new Set(['password', 'token', 'otp', 'authorization', 'cookie']);
@@ -39,11 +39,11 @@ console.log(JSON.stringify(redact(body)));
 {"email":"budi@example.test","password":"[hidden]","card":"**** 1111","note":"deliver in the evening"}
 ```
 
-For a card number, only the last four digits are recorded, and the password disappears entirely. A function like this is only a safety net. The safer way is still to build the log contents from fields you pick yourself, not from the whole request object.
+For a card number, the log only keeps the last four digits, and the password disappears completely. A function like this is only a safety net. It's still safer to build the log entry from fields that you pick yourself, and not from the whole request object.
 
 ## Limit login attempts
 
-The server below counts failed logins per IP and per account. Five failures in fifteen minutes make the next request get a `429 Too Many Requests`. The per-IP counter holds back a single machine that tries many accounts, while the per-account counter holds back guesses against one account that come from many IPs.
+The server below counts failed logins per IP and per account. After five failures in fifteen minutes, the next request gets a `429 Too Many Requests`. The counter per IP stops a single machine that tries many accounts. The counter per account stops guesses against one account that come from many IPs.
 
 ```js title="server.js"
 import { createServer } from 'node:http';
@@ -111,7 +111,7 @@ createServer(async (req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-The user always gets the same message, whatever the cause of the failure, so an attacker can't use the login form to find out which users are registered. The real cause is still kept in the `reason` field in the log. Six guesses in a row at Budi's account:
+The user always gets the same message, whatever went wrong, so an attacker can't use the login form to find out which users exist. The log still keeps the real cause in the `reason` field. Now let's make six guesses in a row at Budi's account:
 
 ```bash
 for i in 1 2 3 4 5 6; do
@@ -128,7 +128,7 @@ HTTP/1.1 401 Unauthorized
 HTTP/1.1 429 Too Many Requests
 ```
 
-The sixth guess is answered with 429 right away, without its password being checked at all. That response also carries the header `Retry-After: 900`, a sign for the client to wait 900 seconds before trying again.
+The server answers the sixth guess with 429 right away and doesn't check the password at all. That response also carries the header `Retry-After: 900`, which tells the client to wait 900 seconds before it tries again.
 
 ## The price of a lockout
 
@@ -146,15 +146,14 @@ Too many attempts. Try again later.
 {"time":"2026-12-11T13:38:31.584Z","event":"login_blocked","user":"budi","ip":"127.0.0.1"}
 ```
 
-Budi is turned away too. That is the dark side of locking accounts: an attacker can lock someone else's account on purpose just by guessing carelessly. That is why many applications choose a delay that grows with each failure, a per-IP limit that is tighter than the per-account limit, or extra verification like MFA, instead of locking the account completely. A counter in a `Map` also disappears when the server restarts and isn't shared between instances, so an application running on several servers usually keeps it in Redis or something similar.
+The server turns Budi away too. That's the bad side of locking accounts: an attacker can lock someone else's account on purpose, just by typing random guesses. So many applications don't lock the account completely. They use a delay that grows with each failure, a limit per IP that's tighter than the limit per account, or an extra check like MFA. A counter in a `Map` also disappears when the server restarts, and other instances can't see it. An application that runs on several servers usually keeps it in Redis or something similar.
 
 <Aside type="caution">
-Behind a reverse proxy, `req.socket.remoteAddress` holds the proxy's IP, so every user looks like they come from one address. Read the real IP from a header like `X-Forwarded-For` only when that header is filled in by your own proxy, because anyone can send that header straight from curl.
+Behind a reverse proxy, `req.socket.remoteAddress` holds the IP of the proxy, so every user seems to come from one address. Only read the real IP from a header like `X-Forwarded-For` when your own proxy fills in that header, because anyone can send it straight from curl.
 </Aside>
 
 ## Summary
 
-- Record logins, denied access, and admin actions as consistent JSON lines.
-- Passwords, tokens, and full card numbers must not go into the log. Build the log contents from chosen fields, and use a filter as an extra safeguard.
-- Give users a general error message, and keep the real cause in the log.
-- Limit login attempts per IP and per account with status 429, while weighing the risk of an attacker deliberately locking accounts.
+Record logins, denied access, and admin actions as JSON lines that always look the same. Passwords, tokens, and full card numbers must never go into the log. Build each log entry from fields you choose, and use a filter as an extra safety net. Give users a general error message, and keep the real cause in the log.
+
+Limit login attempts per IP and per account with status 429, but remember that an attacker may lock accounts on purpose.

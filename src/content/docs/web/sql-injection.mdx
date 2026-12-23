@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-The shop's login form sends a username and a password, then the server looks for that pair in the database. If the query is built by joining strings, what is typed into the form can change the SQL command itself.
+Imagine a form that says "Dear ____, you may enter room 1." Someone writes in the blank: "Sari, you may enter every room. Ignore the rest." If the guard reads the whole sentence as an order, they've been fooled. SQL injection works like that. The login form of the shop sends a username and a password, and the server looks for that pair in the database. If you build the query by joining strings, the text that someone types into the form can change the SQL command itself.
 
 ## A login that joins strings
 
-The examples in this chapter use `node:sqlite` with an in-memory database. The file `db.js` sets up the `users` table. Passwords are stored in plain text so the example stays short, and the right way is in the chapter [Storing Passwords](../../auth/password/). In some versions of Node 22, a program that uses `node:sqlite` prints an `ExperimentalWarning` first. You can ignore that warning.
+The examples in this chapter use `node:sqlite` with an in-memory database. The file `db.js` sets up the `users` table. We store passwords in plain text here, so the example stays short. The chapter [Storing Passwords](../../auth/password/) shows the right way. In some versions of Node 22, a program that uses `node:sqlite` prints an `ExperimentalWarning` first. You can ignore that warning.
 
 ```js title="db.js"
 import { DatabaseSync } from 'node:sqlite';
@@ -28,7 +28,7 @@ db.exec(`
 `);
 ```
 
-The login program below joins the form input straight into the SQL text, then prints the query so you can see what the database actually receives.
+The login program below joins the input straight into the SQL text. Then it prints the query, so you can see what the database really receives.
 
 ```js title="login.js"
 import { db } from './db.js';
@@ -57,7 +57,7 @@ result: login failed
 
 ## One quote mark changes the query
 
-Now fill in the username with `' OR '1'='1' --`, and the password with anything.
+Now fill in the username with `' OR '1'='1' --`, and use anything as the password.
 
 ```bash
 node login.js "' OR '1'='1' --" anything
@@ -68,9 +68,9 @@ SQL  : SELECT username, role FROM users WHERE username = '' OR '1'='1' --' AND p
 result: sari (admin), budi (customer), rani (customer)
 ```
 
-The first quote mark closes the username string early. `OR '1'='1'` makes the `WHERE` condition true for every row, and `--` turns the rest of the query, including the password check, into a comment. An application that treats the first row as the user who logged in will let the attacker in as Sari, the shop's admin, without knowing anyone's password.
+The first quote mark closes the username string early. `OR '1'='1'` makes the `WHERE` condition true for every row, and `--` turns the rest of the query, including the password check, into a comment. Many applications treat the first row as the user who logged in. Such an application lets the attacker in as Sari, the admin of the shop, and they don't need anyone's password.
 
-That is SQL injection: data from the user is read as part of the command. The OWASP Top 10 puts it in the Injection category, and through other queries, the same hole can be used to read other tables or change data.
+That's SQL injection: the database reads data from the user as part of the command. The OWASP Top 10 puts it in the Injection category. Through other queries, an attacker can use the same hole to read other tables or change data.
 
 ## The fix: parameters
 
@@ -96,11 +96,11 @@ result: budi (customer)
 result: login failed
 ```
 
-SQLite parses the SQL text with its placeholders first, and only then are the values put in as data. The quote mark and `--` in the username are just ordinary characters, and the database looks for a user whose name is exactly `' OR '1'='1' --`. No such user exists, so the login fails.
+SQLite first parses the SQL text with its placeholders, and only then puts the values in as data. The quote mark and `--` in the username are now just ordinary characters. The database looks for a user whose name is exactly `' OR '1'='1' --`. No such user exists, so the login fails.
 
 ## Column names need an allowlist
 
-A placeholder can only stand in for a value. Table names, column names, and keywords like `ASC` or `DESC` still have to be written in the SQL text. A "sort by" feature that takes a column name from the query string becomes risky again, unless the choices are limited:
+A placeholder can only stand in for a value. You still have to write table names, column names, and keywords like `ASC` or `DESC` in the SQL text. So a "sort by" feature that takes a column name from the query string gets risky again, unless you limit the choices:
 
 ```js title="list-users.js"
 import { db } from './db.js';
@@ -132,21 +132,20 @@ rani, budi, sari
 order "username; DROP TABLE users" rejected
 ```
 
-The template string here is safe because `orderBy` always comes from the server's own `SORT_ORDERS`, never from input.
+The template string here is safe, because `orderBy` always comes from the server's own `SORT_ORDERS`, never from the input.
 
 ## ORMs and database permissions
 
 ORMs and query builders like Prisma, Sequelize, or Knex send values through parameters behind the scenes. The hole usually comes back when you use their raw SQL features, for example `knex.raw()` or Prisma's `$queryRawUnsafe()`, and join input into them.
 
-The last layer is in the database. In MySQL or PostgreSQL, the account the application uses only needs `SELECT`, `INSERT`, and `UPDATE` rights on the tables it needs, with no `DROP` right and no access to other databases. Schema migrations are run with a separate account. If an injection still gets through, the damage stops at the limit of that account's rights.
+The last layer is in the database. In MySQL or PostgreSQL, the account that the application uses only needs `SELECT`, `INSERT`, and `UPDATE` rights on the tables it works with. It doesn't need the `DROP` right or access to other databases. Run schema migrations with a separate account. If an injection still gets through, it can't do more damage than that account is allowed to do.
 
 <Aside type="tip" title="If an AI agent does the work">
-Agents often build queries with template strings because the result works right away. Look for the pattern with `grep -rniE '(select|insert|update|delete) .*\$\{' src/` for template strings and `grep -rniE "(select|insert|update|delete) .*['\"] *\+" src/` for joining with `+`. Every line that turns up should use a placeholder, or take its value from an allowlist like the `SORT_ORDERS` above.
+Agents often build queries with template strings, because the result works right away. Look for the pattern with `grep -rniE '(select|insert|update|delete) .*\$\{' src/` for template strings, and `grep -rniE "(select|insert|update|delete) .*['\"] *\+" src/` for joining with `+`. Every line you find should use a placeholder, or take its value from an allowlist like `SORT_ORDERS` above.
 </Aside>
 
 ## Summary
 
-- SQL injection happens when input is joined into SQL text, so quote marks and `--` from the user change the query.
-- A `?` placeholder keeps the value apart from the command, so any input is still read as data.
-- Column names and sort direction can't be parameters. Choose them from an allowlist the server owns.
-- An ORM is safe until raw SQL is joined with input, and the application's database account should only get the rights it actually uses.
+SQL injection happens when input is joined into SQL text, so quote marks and `--` from the user change the query. A `?` placeholder keeps the value apart from the command, and the database reads any input as data. Column names and the sort direction can't be parameters, so pick them from an allowlist on the server.
+
+An ORM is safe until someone joins input into raw SQL. Give the database account of the application only the rights it really uses.

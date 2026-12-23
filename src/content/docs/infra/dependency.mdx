@@ -7,24 +7,24 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-You need a small function to format rupiah, so you type `npm install`. That package brings its own dependencies, which bring more dependencies, and all of that code will run with the same permissions as your shop application: it can read `.env`, open network connections, and touch the database.
+When you hire a cleaner, you give one person a key. When that cleaner brings three friends, those three are in your house too. npm packages work the same way. You need a small function to format rupiah, so you type `npm install`. That package brings its own dependencies, which bring more dependencies. All of that code runs with the same permissions as your shop application: it can read `.env`, open network connections, and touch the database.
 
 ## Lock the versions
 
-The file `package-lock.json` records the exact version and the `integrity` hash of every package, including the dependencies of dependencies. Commit that file. In CI and when deploying, use `npm ci`. This command installs exactly what the lockfile says, deletes the old `node_modules` first, and stops with an error if the lockfile doesn't match `package.json`, so a build on the server doesn't quietly pull in a version you never tested.
+The file `package-lock.json` records the exact version and the `integrity` hash of every package, including the dependencies of your dependencies. Commit that file. In CI and when you deploy, use `npm ci`. It installs exactly what the lockfile says, deletes the old `node_modules` first, and stops with an error if the lockfile doesn't match `package.json`. So a build on the server doesn't quietly pull in a version that you never tested.
 
 ```bash title="Terminal"
 npm ci
 npm audit
 ```
 
-A locked version can also grow old and turn out to have a hole. `npm audit` compares the versions in the lockfile with the database of known vulnerabilities. So updates don't pile up into one big frightening jump, set up Dependabot or Renovate to open pull requests for updates on a regular schedule, then let your tests confirm the update doesn't break anything.
+A locked version can also get old, and then someone finds a hole in it. `npm audit` compares the versions in the lockfile with the database of known vulnerabilities. Don't let updates pile up into one big, frightening jump. Set up Dependabot or Renovate to open pull requests for updates on a regular schedule, then let your tests confirm that the update doesn't break anything.
 
 ## Names that are almost right
 
-Attackers know people mistype, so they register names like `expresss` or `lodahs` and fill them with malicious code, a trick known as typosquatting. A newer variation, slopsquatting, takes advantage of AI: a model sometimes suggests a package name that sounds plausible but never existed, and an invented name that shows up often can be registered by an attacker first.
+Attackers know that people mistype. They register names like `expresss` or `lodahs` and fill them with malicious code. This trick is called typosquatting. There's a newer variation, slopsquatting, which uses AI. A model sometimes suggests a package name that sounds real but never existed. If the same made-up name shows up often, an attacker can register it first.
 
-The script below reads the dependencies from `shop/package.json` and flags names that are one or two letters away from a popular package:
+The script below reads the dependencies from `shop/package.json` and marks names that are one or two letters away from a popular package:
 
 ```json title="shop/package.json"
 {
@@ -74,40 +74,43 @@ CHECK preact: similar to react (distance 1)
 CHECK axois: similar to axios (distance 2)
 ```
 
-Three of the names really are typos. Interestingly, `preact` was flagged too, even though it is a legitimate and fairly well-known package. Treat the output of a script like this as a list that needs a manual check, and add it to CI so odd names are caught before they reach `main`.
+Three of the names really are typos. The script also marked `preact`, even though that's a real and fairly well-known package. So treat the output of a script like this as a list to check by hand. Add it to CI, and you'll catch odd names before they reach `main`.
 
 ## Scripts that run on install
 
-A package may have `preinstall`, `install`, and `postinstall` scripts, and npm runs them automatically during installation, even before you get to import the package. Many supply chain attacks hide here. The `--ignore-scripts` option turns them off, and `npm query` helps find which packages in the project have such scripts:
+A package may have `preinstall`, `install`, and `postinstall` scripts. npm runs them automatically during the installation, even before you import the package. Many supply chain attacks hide here. The `--ignore-scripts` option turns them off, and `npm query` helps you find which packages in the project have scripts like that:
 
 ```bash title="Terminal"
 npm install --ignore-scripts
 npm query ":attr(scripts, [postinstall])"
 ```
 
-To make it permanent, write `ignore-scripts=true` in the project's `.npmrc`. Some packages really do need an install script, for example ones that compile native code, so you have to allow those knowingly.
+To make this permanent, write `ignore-scripts=true` in the project's `.npmrc`. Some packages really do need an install script, for example because they compile native code. You have to allow those yourself, knowing what they do.
 
 ## Before adding a new package
 
-Spend two minutes before installing a package you have never used:
+Spend two minutes on these checks before you install a package that you've never used:
 
-- Make sure the name is exactly the same as in the project's official documentation.
+- Make sure the name is exactly the same as in the official documentation of the project.
 - Open the linked repository and compare it with the package. An empty repo, or one that belongs to a different project, is suspicious.
-- Look at the download count, the age of the package, and its release history. A package that is a week old with a name close to a famous one, or a sudden release from a new maintainer after years of silence, deserves a closer look.
+- Look at the number of downloads, the age of the package, and its release history. Look closer if a package is a week old and its name is close to a famous one. Do the same if a new maintainer suddenly releases something after years of silence.
 
 <Aside type="tip" title="If an AI agent does the work">
-Before running an `npm install` that an agent suggests, check the package first:
+If an agent suggests an `npm install`, check the package before you run it:
 
 ```bash title="Terminal"
 npm view package-name name repository.url time.created maintainers
 ```
 
-An `E404` error means the package doesn't exist and the name was made up. If it does exist, compare `repository.url` with a repo you know and look at `time.created`. After the agent is done, run `git diff package.json` to see which dependencies were added.
+An `E404` error means that the package doesn't exist and the agent made up the name. If it does exist, compare `repository.url` with a repo you know, and look at `time.created`. When the agent is done, run `git diff package.json` to see which dependencies it added.
 </Aside>
 
 ## Summary
 
-- Dependencies, including the dependencies of dependencies, run with all of your application's permissions.
-- Commit `package-lock.json`, use `npm ci` in CI, and let `npm audit` and Dependabot or Renovate watch for versions that are going stale.
-- A name that is one or two letters off a popular package, or a name that only an AI ever mentioned, has to be checked before installing.
-- Install scripts run automatically, so consider `--ignore-scripts` and check which packages need them.
+Your dependencies, and the dependencies of your dependencies, run with all the permissions of your application. Commit `package-lock.json`, use `npm ci` in CI, and let `npm audit` and Dependabot or Renovate watch for versions that get old. If a name is one or two letters away from a popular package, or if only an AI ever mentioned it, check it before you install.
+
+Install scripts run automatically, so think about using `--ignore-scripts`, and check which packages need them.
+
+---
+
+**Reviewer's Note:** `npm ci` runs install scripts too. A locked version stops surprises in what you install, but it doesn't stop a script inside it. If you want to block scripts in CI, use `npm ci --ignore-scripts`.

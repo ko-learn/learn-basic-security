@@ -7,13 +7,13 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Rani is logged in to the shop. In another tab, she opens a promo page from a link sent by a stranger, and a few seconds later her account email has changed without her filling in anything.
+Someone puts a letter in front of you, you sign it without reading, and your bank follows the order because the signature is real. In a CSRF attack, your browser is the one that signs. Rani is logged in to the shop. In another tab, she opens a promo page from a link that a stranger sent her. A few seconds later, the email of her account has changed, and she never filled in anything.
 
 ## Cookies are sent by themselves
 
-A browser attaches cookies to requests going to the site that owns the cookie, and without extra rules, it doesn't matter which page triggered the request. If the server only checks the cookie, a form sent from another site looks exactly like the shop's own form, and cross-site request forgery (CSRF) takes advantage of exactly that.
+When a browser sends a request to a site, it attaches the cookies of that site. Without extra rules, it doesn't matter which page started the request. If the server only checks the cookie, a form from another site looks exactly like the shop's own form. That's what cross-site request forgery (CSRF) uses.
 
-The shop server below is vulnerable. To keep it short, login only needs a username, and sessions are kept in a `Map`.
+The shop server below is vulnerable. To keep it short, you only need a username to log in, and the sessions are in a `Map`.
 
 ```js title="server.js"
 import http from 'node:http';
@@ -78,7 +78,7 @@ logged in as rani
 email of rani is now attacker@example.test
 ```
 
-The `-c jar.txt` option saves the cookie from the login response, and `-b jar.txt` sends it back. The second request carries only the cookie and one field, the same as the request Rani's browser would send if the promo page held this hidden form:
+The `-c jar.txt` option saves the cookie from the login response, and `-b jar.txt` sends it back. The second request carries only the cookie and one field. Rani's browser would send the same request if the promo page held this hidden form:
 
 ```html title="promo page"
 <form action="http://127.0.0.1:4000/change-email" method="POST">
@@ -87,15 +87,15 @@ The `-c jar.txt` option saves the cookie from the login response, and `-b jar.tx
 <script>document.forms[0].submit();</script>
 ```
 
-Whether a browser really includes the cookie in a cross-site request like that depends on the `SameSite` attribute and the browser. This shop's cookie has no such attribute yet.
+Does a browser really include the cookie in a cross-site request like that? It depends on the browser and on the `SameSite` attribute. The cookie of this shop doesn't have that attribute yet.
 
 ## SameSite on the cookie
 
-With `SameSite=Lax`, the browser doesn't send the cookie on requests that come from another site, except when the user moves to a page through an ordinary link. `SameSite=Strict` is stricter still: the cookie is never sent from another site, so a user who arrives through a link from another site looks like they aren't logged in on the first page. A cookie without this attribute is treated differently by each browser. Chrome and Chromium-based browsers treat it roughly like `Lax`, with a few exceptions, but Firefox and Safari may still send it on cross-site requests. So write the attribute out explicitly, together with the other cookie flags covered in the chapter [Sessions and Cookies](../../auth/session-cookie/).
+With `SameSite=Lax`, the browser doesn't send the cookie on requests that come from another site, except when the user follows an ordinary link to a page. `SameSite=Strict` is stricter still: the browser never sends the cookie from another site. So a user who arrives through a link from another site doesn't look logged in on the first page. If a cookie doesn't have this attribute, each browser does something different. Chrome and Chromium-based browsers treat it roughly like `Lax`, with a few exceptions, but Firefox and Safari may still send it on cross-site requests. So always write the attribute yourself, together with the other cookie flags from the chapter [Sessions and Cookies](../../auth/session-cookie/).
 
 ## CSRF tokens and the Origin header
 
-SameSite protects from the browser side, and the server still needs its own check. The version below keeps a random token in the session and slips it into the `/account` form as a hidden field. The promo page can tell the browser to send a request to the shop, but the same-origin policy forbids it from reading the shop's response, so it never learns the token. The server also rejects a foreign `Origin` header, which the browser sends on every POST request.
+SameSite protects you from the browser side, but the server still needs its own check. The version below keeps a random token in the session and puts it into the `/account` form as a hidden field. The promo page can tell the browser to send a request to the shop. But the same-origin policy doesn't let it read the shop's response, so it never learns the token. The server also rejects a foreign `Origin` header, which the browser sends on every POST request.
 
 ```js title="server.js"
 import http from 'node:http';
@@ -168,7 +168,7 @@ http.createServer(async (req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-The first command logs in again and shows the `Set-Cookie` header, with the random session id masked by `sed`. The next two requests imitate the promo page: one without the token, the other carrying a foreign `Origin`.
+The first command logs in again and shows the `Set-Cookie` header. We use `sed` to hide the random session id. The next two requests do what the promo page would do: one has no token, and the other has a foreign `Origin`.
 
 ```bash
 curl -i -c jar.txt -d 'username=rani' http://127.0.0.1:4000/login | grep -i '^set-cookie' | sed 's/session=[0-9a-f]*/session=.../'
@@ -182,7 +182,7 @@ wrong CSRF token
 origin http://promo.example.test rejected
 ```
 
-The real form at `/account` carries that token. The next command takes the token from that page, then sends it along with a new email, like what happens when Rani presses the Save button.
+The real form at `/account` carries that token. The next command takes the token from that page, then sends it along with a new email. That's what happens when Rani presses the Save button.
 
 ```bash
 TOKEN=$(curl -b jar.txt http://127.0.0.1:4000/account | sed -n 's/.*name="csrf" value="\([0-9a-f]*\)".*/\1/p')
@@ -193,19 +193,18 @@ curl -b jar.txt -H 'Origin: http://127.0.0.1:4000' -d "csrf=$TOKEN" -d 'email=ra
 email of rani is now rani.next@example.test
 ```
 
-The token is kept in Rani's session, so a token from another session isn't valid for her.
+The server keeps the token in Rani's session, so a token from another session doesn't work for her.
 
 ## GET must not change data
 
-`SameSite=Lax` still sends the cookie when a user clicks a link from another site, because that is a GET navigation. An endpoint like `GET /delete-account` can be triggered with a single link, and the token in the form doesn't protect it. Every data change must go through POST, PUT, PATCH, or DELETE with the token checked.
+`SameSite=Lax` still sends the cookie when a user clicks a link from another site, because that's a GET navigation. An attacker can trigger an endpoint like `GET /delete-account` with a single link, and the token in the form doesn't protect it. Every change of data must go through POST, PUT, PATCH, or DELETE, with the token checked.
 
 <Aside type="note">
-Many web frameworks already have CSRF middleware. If you use one, make sure it is active on every route that changes data, including API routes that use a session cookie.
+Many web frameworks already have CSRF middleware. If you use one, make sure it's active on every route that changes data, including API routes that use a session cookie.
 </Aside>
 
 ## Summary
 
-- CSRF takes advantage of cookies being sent automatically, so another site can make a victim's browser change data on your site.
-- Write `SameSite=Lax` or `Strict` explicitly, because browsers treat a cookie without that attribute differently.
-- A CSRF token tied to the session is the main defense, plus rejecting a foreign `Origin`.
-- A GET request must not change data, because Lax still sends the cookie when a user clicks a link.
+CSRF works because browsers send cookies automatically. Another site can use that to make a victim's browser change data on your site. Write `SameSite=Lax` or `Strict` yourself, because browsers don't agree on what to do with a cookie that doesn't have the attribute. The main defense is a CSRF token that belongs to the session, and on top of that you reject a foreign `Origin`.
+
+A GET request must not change data, because Lax still sends the cookie when a user clicks a link.

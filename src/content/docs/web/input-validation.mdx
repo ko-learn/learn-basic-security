@@ -7,15 +7,15 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-The order form in the shop already uses `<input type="number" min="1">`, so the browser refuses a quantity of zero or less. Unfortunately, a request to the server can be sent without going through that form at all.
+A sign on the door that says "adults only" doesn't stop anyone. The person who checks your ID does. The order form in the shop already uses `<input type="number" min="1">`, so the browser refuses a quantity of zero or less. But that's only the sign. Anyone can send a request to the server without going through the form at all.
 
 ## Validation in the browser is only a convenience
 
-Attributes like `required`, `min`, and `pattern` help honest users who make a typo, because the error message appears before the form is sent. As a safeguard, they are worth nothing: curl, DevTools, or a script can send a request straight to the server with any contents. The check that counts is always the one on the server, and it usually covers four things: type, length, format, and range of values.
+Attributes like `required`, `min`, and `pattern` help honest users who make a typo, because they see the error message before the form is sent. As protection, they're worth nothing. With curl, DevTools, or a script, anyone can send a request straight to the server and put anything in it. The check that counts is always the one on the server. It usually covers four things: type, length, format, and range of values.
 
 ## An order endpoint that rejects odd input
 
-The server below accepts orders as JSON. Each field is checked, and all the errors are collected first before being sent back with status 400.
+The server below accepts orders as JSON. It checks each field, collects all the errors first, and then sends them back with status 400.
 
 ```js title="server.js"
 import http from 'node:http';
@@ -74,7 +74,7 @@ http.createServer(async (req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-A reasonable order is accepted with status 201. Its email deliberately has spaces and capital letters.
+The server accepts a reasonable order with status 201. We put spaces and capital letters in the email on purpose.
 
 ```bash
 curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
@@ -87,7 +87,7 @@ curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
 status 201
 ```
 
-Next come three bad orders: a negative quantity, an absurd quantity, then a quantity that is a string plus an email with a broken format.
+Next come three bad orders: a negative quantity, an absurd quantity, and then a quantity that's a string plus an email with a broken format.
 
 ```bash
 curl -w 'status %{http_code}\n' -H 'Content-Type: application/json' \
@@ -107,15 +107,15 @@ status 400
 status 400
 ```
 
-The value `"2"` is rejected even though it looks like a number. This server deliberately doesn't change types quietly, because a wrong type is usually a sign that something is off on the sender's side. The error messages are clear enough for the user, and don't leak internal details like a stack trace.
+The server rejects the value `"2"`, even though it looks like a number. It never changes types quietly, and that's on purpose. A wrong type usually means that something is wrong on the sender's side. The error messages are clear enough for the user, and they don't leak internal details like a stack trace.
 
 ## Allowlist, normalize, then reject
 
-The `product` field is checked with an allowlist: only names found in `PRODUCTS` are accepted. The opposite, a denylist, tries to list every dangerous input, and a list like that is never complete. The email regex also works as an allowlist because it defines the shape that is accepted. Its shape is deliberately simple, because proof that an address really exists only comes from a confirmation email.
+The code checks the `product` field with an allowlist: it only accepts names that are in `PRODUCTS`. The opposite is a denylist, which tries to list every dangerous input. A list like that is never complete. The email regex also works as an allowlist, because it describes the shape that we accept. We kept that shape simple on purpose. Only a confirmation email can prove that an address really exists.
 
-The order matters too. The email is trimmed and lowercased first, then checked, so what is validated is exactly what is stored. That is why the email with spaces from earlier was stored as `rani@example.test`.
+The order matters too. The code trims the email and makes it lowercase first, and only then checks it. So what you validate is exactly what you store. That's why the email with spaces from earlier was stored as `rani@example.test`.
 
-If the input is wrong, just reject it. Attempts to "clean" input often end with a function that is easy to fool, for example this function that strips out the text `<script>`:
+If the input is wrong, just reject it. When people try to "clean" input, they often end up with a function that's easy to fool. For example, this function strips out the text `<script>`:
 
 ```js
 const sanitize = (text) => text.replaceAll('<script>', '');
@@ -129,19 +129,22 @@ alert(1)</script>
 <script>alert(1)</script>
 ```
 
-In the second input, `<script>` is tucked into the middle of a word. After the middle piece is removed, the rest joins up into a whole tag.
+In the second input, `<script>` is hidden in the middle of a word. When the function removes the middle piece, the rest joins up into a whole tag.
 
 ## Validation isn't enough
 
-Input that passes validation isn't necessarily safe to use anywhere. A name like `O'Brien` or a review containing the sign `<` is legitimate data that has to be accepted. The protection lives where the data is used: database queries use parameters (the chapter [SQL Injection](../sql-injection/)), and text shown in HTML is escaped first (the chapter [XSS](../xss/)). Validation keeps data sensible for your application, while output encoding keeps it safe at its final destination.
+Even input that passes validation isn't safe to use everywhere. A name like `O'Brien` or a review with the sign `<` in it is normal data that you have to accept. The protection has to be where you use the data. Database queries use parameters (the chapter [SQL Injection](../sql-injection/)), and you escape text before you show it in HTML (the chapter [XSS](../xss/)). Validation keeps the data sensible for your application, and output encoding keeps it safe in the place where it ends up.
 
 <Aside type="tip" title="If an AI agent does the work">
-Ask the agent to write out the rules for each field (type, length, range), then match them against the code. After that, send one curl request for each rule: a negative quantity, an empty string, a missing field, and a body that isn't JSON. All of them should get a 400. A 500 status means some input crashes the code and isn't handled yet.
+Ask the agent to write out the rules for each field (type, length, range), then compare them with the code. After that, send one curl request for each rule: a negative quantity, an empty string, a missing field, and a body that isn't JSON. All of them should get a 400. If you get a 500, some input crashes the code, and nobody has handled it yet.
 </Aside>
 
 ## Summary
 
-- Validation in the browser only helps users, and the final decision is always on the server.
-- Check type, length, format, and range, then answer 400 with a clear message.
-- Use an allowlist, normalize input before checking it, and reject wrong input instead of trying to clean it.
-- Valid data still has to be escaped or sent through parameters wherever it is used.
+Validation in the browser only helps users. The server always has the final say. Check type, length, format, and range, then answer 400 with a clear message. Use an allowlist, normalize the input before you check it, and reject wrong input instead of trying to clean it.
+
+You still have to escape valid data, or send it through parameters, wherever you use it.
+
+---
+
+**Reviewer's Note:** The sample server reads the whole body with no size limit, so one huge request can use up its memory. In a real application, stop reading and answer 413 once the body passes a limit such as 100 KB. Frameworks like Express have a setting for this.

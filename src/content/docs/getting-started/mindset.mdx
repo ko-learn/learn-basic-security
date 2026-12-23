@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-A week after your online shop opens, an order comes in for a headset at Rp1,000, when the catalog price is Rp350,000. No server was broken into. The code ran exactly as it was written, and that is the problem.
+A shopkeeper who lets customers write their own price tags will soon sell a headset for almost nothing. That sounds silly, but software does it all the time. A week after your online shop opens, an order comes in for a headset at Rp1,000, when the price in the catalog is Rp350,000. Nobody broke into a server. The code ran exactly as it was written, and that's the problem.
 
 ## Holes come from assumptions
 
-The checkout code looks roughly like this: the shop page sends the contents of the cart along with the prices, and the server just adds them up.
+The checkout code looks roughly like this. The shop page sends the contents of the cart along with the prices, and the server just adds them up.
 
 ```js
 // the price is sent by the browser, the server just adds it up
@@ -41,13 +41,13 @@ normal : 590000
 changed: 241000
 ```
 
-The author assumed the price always comes from the shop page they built themselves. In reality, anyone can copy that request from DevTools, change the number, and send it with curl. The same assumption often shows up about who is calling: an endpoint that is "only used by the admin page" can still be called by anyone who knows its URL.
+The author assumed that the price always comes from the shop page they built themselves. But anyone can copy that request from DevTools, change the number, and send it with curl. People often make the same assumption about who is calling. An endpoint that's "only used by the admin page" can still be called by anyone who knows its URL.
 
-The line between the parts you control (the server, the database) and the parts other people control (the browser, the app on a user's phone, third-party services) is called a **trust boundary**. Everything that crosses that line, whether a body, a query string, a header, or a cookie, has to be checked again on the server.
+Some parts are under your control (the server, the database). Other parts are under someone else's control (the browser, the app on a user's phone, third-party services). The line between them is called a **trust boundary**. Everything that crosses that line has to be checked again on the server, whether it's a body, a query string, a header, or a cookie.
 
 ## The server decides the price
 
-The correct version only accepts a product id and a quantity from the browser. The price is looked up in the server's own catalog.
+The correct version only accepts a product id and a quantity from the browser. The server looks up the price in its own catalog.
 
 ```js
 const catalog = new Map([
@@ -85,35 +85,34 @@ total  : 590000
 rejected: unknown product: free-voucher
 ```
 
-The field `price: 1000` is still sent, but this function never reads it, and a product that isn't in the catalog is rejected right away. This code still trusts `quantity`, though. Try changing the mouse quantity to `-2`, and the total drops to 110000. That hole is closed in the chapter [Input Validation](../../web/input-validation/).
+The browser still sends the field `price: 1000`, but this function never reads it. And if a product isn't in the catalog, the function rejects it right away. This code still trusts `quantity`, though. Try changing the quantity of the mouse to `-2`, and the total drops to 110000. We close that hole in the chapter [Input Validation](../../web/input-validation/).
 
 ## A simple threat model
 
-Before building a feature, answer three questions. The answers are called a **threat model**, and for a small shop it can be as simple as this:
+Before you build a feature, answer three questions. The answers are called a **threat model**, and for a small shop it can be as simple as this:
 
-- What is protected: customer data, the value of orders, admin accounts.
-- From whom: a curious buyer who edits requests, a bot that tries thousands of passwords, or an employee whose access is too wide.
-- Through which doors: the checkout form, the API, the admin page, file uploads, and third-party libraries.
+- What are you protecting? Customer data, the value of orders, admin accounts.
+- From whom? A curious buyer who edits requests, a bot that tries thousands of passwords, or an employee with too much access.
+- Through which doors can they come in? The checkout form, the API, the admin page, file uploads, and third-party libraries.
 
-From that you can see which parts need the tightest guard. Checkout and the admin page are clearly riskier than the "About Us" page.
+Now you can see which parts need the most protection. Checkout and the admin page are clearly riskier than the "About Us" page.
 
 ## Confidentiality, integrity, availability
 
-The impact of a hole is usually measured with three things abbreviated as CIA. Confidentiality is broken if Rani can read Budi's address. The price bug above attacks integrity, because order data was changed by someone who had no right to. Availability is hit when the shop goes down, flooded with requests on promo day.
+People usually measure the damage of a hole with three things, abbreviated as CIA. Confidentiality is broken if Rani can read Budi's address. The price bug above attacks integrity, because someone changed the data of an order without having the right to. Availability is hit when the shop goes down, for example when too many requests flood it on promo day.
 
-Many later chapters follow categories from the OWASP Top 10, a list of the most common web application risks that the OWASP community publishes regularly.
+Many later chapters follow categories from the OWASP Top 10. That's a list of the most common risks for web applications, and the OWASP community publishes it regularly.
 
 ## Three principles used again and again
 
-Good defense is built in layers (defense in depth). Input validation, parameterized queries, and a database account with limited rights cover for each other, so one broken layer isn't a disaster right away. Each component should also get only the rights it needs (least privilege): the shop application needs to write to the orders table, but it doesn't need to be able to drop tables. Last, the starting state should be the safest one (secure defaults), for example a new endpoint stays closed until it is given permission, and debug mode is off in production.
+Three principles come back again and again. The first is to build your defense in layers (defense in depth). Input validation, parameterized queries, and a database account with limited rights back each other up, so one broken layer isn't a disaster right away. The second is to give each component only the rights it needs (least privilege). The shop application needs to write to the orders table, but it doesn't need to be able to drop tables. The third is to start from the safest state (secure defaults). For example, a new endpoint stays closed until someone gives permission, and debug mode is off in production.
 
 <Aside type="tip" title="If an AI agent does the work">
-Code written by an agent usually runs fine on the normal path, when the input is reasonable and the user is honest. After the agent builds an endpoint, ask: "what happens if `quantity` is `-5`, `price` is set to `1`, or `product` isn't in the catalog?" Then send those requests yourself with curl. Also run `grep -rn "req.body" src/` and check whether any price, total, or role is taken straight from the body.
+Code from an agent usually runs fine when the input is reasonable and the user is honest. After the agent builds an endpoint, ask: "what happens if `quantity` is `-5`, `price` is set to `1`, or `product` isn't in the catalog?" Then send those requests yourself with curl. Also run `grep -rn "req.body" src/` and check whether any price, total, or role comes straight from the body.
 </Aside>
 
 ## Summary
 
-- Holes often come from assumptions: that the input is surely reasonable, and that the caller is surely your own page.
-- Data that crosses a trust boundary is checked again on the server, and important values like prices are worked out on the server.
-- A threat model answers what is protected, from whom, and through which doors.
-- Impact is measured by confidentiality, integrity, and availability. Defense comes in layers, with the fewest rights possible and safe starting settings.
+Holes often come from assumptions: that the input must be reasonable, and that the caller must be your own page. So check data again on the server when it crosses a trust boundary, and let the server work out important values like prices. A threat model tells you what you're protecting, from whom, and through which doors they can come in.
+
+We measure the damage by confidentiality, integrity, and availability. Good defense comes in layers, with as few rights as possible and safe starting settings.

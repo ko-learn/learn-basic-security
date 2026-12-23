@@ -7,17 +7,17 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Budi shops over the free Wi-Fi at a coffee shop. If the store still uses plain HTTP, anyone who controls that network can read every page Budi opens, and can change it on the way too.
+A postcard can be read by everyone who carries it, and any of them could change a word with a pen. Plain HTTP is a postcard. HTTPS is a sealed envelope. Budi shops over the free Wi-Fi at a coffee shop. If the store still uses plain HTTP, anyone who controls that network can read every page that Budi opens, and can change it on the way too.
 
 ## Every page, not just login
 
-People often think HTTPS is only needed on the login page. But TLS gives two guarantees for every request: the contents can't be read by anyone in the middle, and the contents can't be changed without being noticed. A product page sent over HTTP can have a script slipped in that steals the checkout form a few clicks later, or the account number on a payment page can be swapped. Certificates are free now through Let's Encrypt, so there is almost no reason to put it off.
+People often think that only the login page needs HTTPS. But TLS gives you two guarantees for every request: nobody in the middle can read the contents, and nobody can change them without being noticed. Think of a product page sent over HTTP. Someone can slip in a script that steals the checkout form a few clicks later. Or they can swap the account number on a payment page. Certificates are free now through Let's Encrypt, so there's almost no reason to wait.
 
-A redirect from `http://` to `https://` still leaves one gap: the first request still goes over HTTP. The `Strict-Transport-Security` header (HSTS) closes that gap for later visits: the browser is told to use HTTPS for that domain right away for `max-age` seconds, even when the user types `http://`. Browsers only obey this header if they received it over HTTPS. Start with a small `max-age`, because a subdomain that isn't ready for HTTPS will become impossible to open once `includeSubDomains` is on.
+Even with a redirect from `http://` to `https://`, there's one gap left: the first request still goes over HTTP. The `Strict-Transport-Security` header (HSTS) closes that gap for later visits. It tells the browser to use HTTPS for that domain right away for `max-age` seconds, even when the user types `http://`. Browsers only obey this header if they received it over HTTPS. Start with a small `max-age`. Once `includeSubDomains` is on, nobody can open a subdomain that isn't ready for HTTPS.
 
 ## Headers from the application
 
-Some other defenses are set through headers that the application sends on every response. The server below sets them in one place, before any handler runs:
+The application sets some other defenses through headers that it sends with every response. The server below sets them in one place, before any handler runs:
 
 ```js title="server.js"
 import { createServer } from 'node:http';
@@ -69,7 +69,7 @@ Connection: keep-alive
 Keep-Alive: timeout=5
 ```
 
-Headers like these are easy to lose on error pages or static files, so check a URL that doesn't exist too:
+It's easy to lose headers like these on error pages or static files, so check a URL that doesn't exist too:
 
 ```bash
 curl -I http://127.0.0.1:4000/not-here | grep -iE '^(HTTP|content-security)'
@@ -82,23 +82,22 @@ Content-Security-Policy: default-src 'self'; frame-ancestors 'none'
 
 ## What each header means
 
-`Content-Security-Policy` tells the browser where scripts, images, and styles may be loaded from. With `default-src 'self'`, every source has to come from the shop's own domain, and inline scripts don't run, including a script that was slipped in through [XSS](../../web/xss/). The directive `frame-ancestors 'none'` forbids the page from being loaded inside another site's iframe, so an attacker can't stack a fake button over the "Pay" button (clickjacking). `X-Frame-Options: DENY` does the same for old browsers.
+`Content-Security-Policy` tells the browser where it may load scripts, images, and styles from. With `default-src 'self'`, every source has to come from the shop's own domain, and inline scripts don't run. That includes a script that someone slipped in through [XSS](../../web/xss/). The directive `frame-ancestors 'none'` stops other sites from loading the page in an iframe. So an attacker can't put a fake button on top of the "Pay" button (clickjacking). `X-Frame-Options: DENY` does the same for old browsers.
 
-Without `nosniff`, browsers sometimes guess a file's type from its contents. With that header, a file sent as `text/plain`, for example a user's upload, won't be run as a script. `Referrer-Policy` limits the information sent along when a user moves to another site: just the origin, not the full URL, which might hold an order id. `Permissions-Policy` turns off browser features the shop doesn't use, so even a third-party script can't ask for camera or location access.
+Without `nosniff`, browsers sometimes guess the type of a file from its contents. With that header, the browser won't run a file as a script if you sent it as `text/plain`, for example a user's upload. `Referrer-Policy` limits what the browser sends along when a user moves to another site: only the origin, not the full URL, which might hold an order id. `Permissions-Policy` turns off browser features that the shop doesn't use, so even a third-party script can't ask for the camera or the location.
 
 <Aside type="tip">
-A CSP that is too strict can break a page. Send the policy first through `Content-Security-Policy-Report-Only`, see what gets reported in the browser console, then switch to the real header.
+A CSP that's too strict can break a page. Send the policy through `Content-Security-Policy-Report-Only` first, see what the browser console reports, then switch to the real header.
 </Aside>
 
 ## Secure cookies and mixed content
 
-HTTPS on the page doesn't guarantee that cookies are safe. Without the `Secure` flag, a session cookie is still sent every time the browser opens an `http://` address on that domain, and an attacker on the same network can provoke such a request, for example through a link on another HTTP page. The chapter [Sessions and Cookies](../../auth/session-cookie/) covers this flag together with `HttpOnly` and `SameSite`.
+HTTPS on the page doesn't mean that your cookies are safe. Without the `Secure` flag, the browser still sends a session cookie every time it opens an `http://` address on that domain. An attacker on the same network can cause such a request, for example through a link on another HTTP page. The chapter [Sessions and Cookies](../../auth/session-cookie/) covers this flag together with `HttpOnly` and `SameSite`.
 
-A similar problem shows up in the opposite direction. An HTTPS page that loads a script from `http://` has mixed content, and the browser blocks that script because it could be changed on the way. Fix the source URL to `https://`, or add the directive `upgrade-insecure-requests` in the CSP so the browser asks for the HTTPS version automatically.
+A similar problem happens the other way around. An HTTPS page that loads a script from `http://` has mixed content. The browser blocks that script, because someone could change it on the way. Change the source URL to `https://`, or add the directive `upgrade-insecure-requests` to the CSP, so the browser asks for the HTTPS version automatically.
 
 ## Summary
 
-- HTTPS protects the contents of every page from eavesdropping and tampering, so put it on the whole site and lock it in with HSTS.
-- CSP, `nosniff`, iframe protection, `Referrer-Policy`, and `Permissions-Policy` are set by the application on every response, including error pages.
-- `curl -I` is a quick way to make sure the headers are really sent.
-- A session cookie needs the `Secure` flag, and every resource on an HTTPS page has to be loaded over HTTPS too.
+HTTPS stops others from reading or changing your pages, so use it on the whole site and lock it in with HSTS. The application sets CSP, `nosniff`, iframe protection, `Referrer-Policy`, and `Permissions-Policy` on every response, including error pages. With `curl -I`, you can quickly check that the headers are really there.
+
+A session cookie needs the `Secure` flag, and every resource on an HTTPS page has to come over HTTPS too.

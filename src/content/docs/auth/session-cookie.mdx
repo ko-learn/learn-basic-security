@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-HTTP has no memory. After Rani logs in, the next request arrives with nothing saying who sent it, so the shop has to leave something in Rani's browser that is sent back on every request: a cookie holding a session id.
+HTTP has no memory. It's like a cafe where the staff forget your face the moment you turn around. So at the entrance they put a wristband on you, and you show it each time you order. After Rani logs in, the next request arrives with nothing that says who sent it. The shop has to leave something in Rani's browser that comes back with every request: a cookie with a session id.
 
 ## An id that can't be guessed
 
-A session id works like a house key. Whoever holds it is treated as the account owner, so the id has to be impossible to guess. Compare two ways of making one:
+A session id works like a house key. Whoever holds it gets treated as the owner of the account, so it has to be impossible to guess. Compare two ways of making one:
 
 ```js
 import { randomBytes } from 'node:crypto';
@@ -22,17 +22,17 @@ const randomId = () => randomBytes(32).toString('base64url');
 
 console.log(sequentialId(), sequentialId(), sequentialId());
 const id = randomId();
-console.log('random id length:', id.length, 'characters from', 32 * 8, 'bit');
+console.log('random id length:', id.length, 'characters from', 32 * 8, 'bits');
 console.log('only letters, digits, - and _?', /^[\w-]+$/.test(id));
 ```
 
 ```text
 session-1001 session-1002 session-1003
-random id length: 43 characters from 256 bit
+random id length: 43 characters from 256 bits
 only letters, digits, - and _? true
 ```
 
-If Rani gets `session-1002`, she can try `session-1001` and `session-1003` right away. An id from `randomBytes(32)` has 256 random bits. OWASP's guidance asks for at least 64 bits of entropy, and many frameworks use 128 bits or more, so 256 bits is very generous. The id is only a pointer. The session data (who the user is, when it expires) stays on the server.
+If Rani gets `session-1002`, she can try `session-1001` and `session-1003` right away. An id from `randomBytes(32)` has 256 random bits. OWASP's guidance asks for at least 64 bits of entropy, and many frameworks use 128 bits or more, so 256 bits is more than enough. The id only points to the session. The data itself (who the user is, when the session expires) stays on the server.
 
 ## Cookie flags
 
@@ -114,11 +114,11 @@ curl -si -d 'user=rani&password=palm-sugar-latte' http://127.0.0.1:4000/login \
 Set-Cookie: sid=<random>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=1800
 ```
 
-Each attribute shuts one door. With `HttpOnly`, JavaScript on the page can't read this cookie through `document.cookie`, so an [XSS](../../web/xss/) hole doesn't turn straight into session theft. A cookie marked `Secure` is only sent over HTTPS. For cross-site requests, for example a POST form from another site as in the chapter [CSRF](../../web/csrf/), `SameSite=Lax` holds the cookie back, but it is still sent when a user clicks an ordinary link to your shop. After 1800 seconds, the browser drops this cookie because of `Max-Age`. The server still records its own `expires`, because someone who already copied the id can keep sending it even after the browser has forgotten it.
+Each attribute closes one door. With `HttpOnly`, JavaScript on the page can't read this cookie through `document.cookie`, so an [XSS](../../web/xss/) hole doesn't turn straight into a stolen session. The browser only sends a cookie marked `Secure` over HTTPS. `SameSite=Lax` holds the cookie back on cross-site requests, for example a POST form from another site as in the chapter [CSRF](../../web/csrf/). The browser still sends it when a user clicks an ordinary link to your shop. After 1800 seconds, the browser drops this cookie because of `Max-Age`. The server still records its own `expires`, because someone who already copied the id can keep sending it even after the browser has forgotten it.
 
 ## Replace the id after login
 
-Suppose an attacker manages to plant the cookie `sid=planted-by-attacker` in Rani's browser before she logs in, for example through another subdomain they control. If the server keeps using that id after login, the attacker who knows it gets in as Rani too. This is called session fixation, and the cure is simple: create a new id every time a login succeeds.
+Suppose an attacker manages to put the cookie `sid=planted-by-attacker` in Rani's browser before she logs in, for example through another subdomain that they control. If the server keeps using that id after the login, the attacker knows it and gets in as Rani too. This is called session fixation, and the fix is simple: create a new id every time a login succeeds.
 
 ```bash
 curl -s -b 'sid=planted-by-attacker' -d 'user=rani&password=palm-sugar-latte' http://127.0.0.1:4000/login
@@ -130,11 +130,11 @@ hello, rani
 not logged in
 ```
 
-The login works, but the planted id still means nothing to the server. For an extra safeguard, give the cookie a name that starts with `__Host-`, for example `__Host-sid`. Browsers only accept a cookie like that if it has `Secure` and `Path=/` with no `Domain` attribute, so other subdomains can't overwrite it.
+The login works, but the planted id still means nothing to the server. For extra protection, give the cookie a name that starts with `__Host-`, for example `__Host-sid`. Browsers only accept a cookie like that if it has `Secure` and `Path=/` and no `Domain` attribute, so other subdomains can't overwrite it.
 
 ## Logout has to happen on the server
 
-Deleting the cookie in the browser isn't enough, because a copy of the id that was stolen earlier is still alive. The server above removes the session from the `Map` on logout:
+It isn't enough to delete the cookie in the browser, because a copy of the id that someone stole earlier still works. The server above removes the session from the `Map` on logout:
 
 ```bash
 SID=$(curl -si -d 'user=rani&password=palm-sugar-latte' http://127.0.0.1:4000/login | grep -io 'sid=[^;]*' | cut -d= -f2)
@@ -149,15 +149,14 @@ goodbye
 not logged in
 ```
 
-The last request uses exactly the same id, but the server has already forgotten it. Do the same thing when a password is changed: delete every session belonging to that user, so anyone who got in with the old password is thrown out too.
+The last request uses exactly the same id, but the server has already forgotten it. Do the same when a user changes their password. Delete every session of that user, so anyone who got in with the old password gets thrown out too.
 
 <Aside type="caution">
-The owner of a browser can change a cookie's contents freely. If a server reads `role=admin` or `price=15000` from a plain cookie, anyone can become an admin or set their own price through DevTools. Keep that kind of data in the session on the server, and send only the id to the browser.
+The owner of a browser can freely change what's in a cookie. If a server reads `role=admin` or `price=15000` from a plain cookie, anyone can become an admin or set their own price through DevTools. Keep that kind of data in the session on the server, and send only the id to the browser.
 </Aside>
 
 ## Summary
 
-- A session id is made from `randomBytes`, usually 128 bits or more, while the session data stays on the server.
-- A session cookie gets `HttpOnly`, `Secure`, `SameSite`, and a limited life, and the server still checks expiry itself.
-- A successful login always produces a new id, so an id planted by an attacker never becomes active.
-- Logout and password changes kill the session on the server. Roles, prices, and other important data must not travel in the cookie.
+Make a session id with `randomBytes`, usually 128 bits or more, and keep the session data on the server. Give the session cookie `HttpOnly`, `Secure`, `SameSite`, and a limited life, and let the server check the expiry itself as well. Create a new id after every successful login, so an id that an attacker planted never becomes active.
+
+When a user logs out or changes their password, kill the session on the server. Never put roles, prices, or other important data in the cookie.

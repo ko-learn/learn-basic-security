@@ -7,24 +7,24 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-You ask an agent to fix the failing tests, then go make coffee. For those ten minutes, the agent can run any command your terminal account can run.
+Imagine that you give a new helper your keys, your wallet, and your phone, and then leave the room. They're probably honest, but they might misunderstand you, or listen to the wrong person. You ask an agent to fix the failing tests, then go make coffee. For those ten minutes, the agent can run any command that your terminal account can run.
 
 ## An agent uses your permissions
 
-A coding agent has no access rights of its own. It borrows yours: your shell, every file you can read (including `.env` and `~/.ssh`), the network, and the accounts that are already signed in on that machine, such as git credentials for pushing, cloud CLIs, or an npm token for publishing. A mistake by the agent, or a malicious instruction that slips into it, runs with all of those permissions.
+A coding agent has no access rights of its own. It borrows yours: your shell, every file you can read (including `.env` and `~/.ssh`), and the network. It also borrows the accounts that are already signed in on that machine, such as git credentials for pushing, cloud CLIs, or an npm token for publishing. If the agent makes a mistake, or a malicious instruction slips into it, that runs with all of those permissions.
 
 ## Where the danger comes from
 
 - Destructive commands like `rm -rf` in the wrong folder, `git push --force`, or `DROP TABLE` on the wrong database. This is usually a misunderstanding, not bad intent.
-- Secrets that leak when the agent reads `.env` and the contents end up in a log, a commit, or a request to the outside.
+- Leaked secrets. The agent reads `.env`, and the contents end up in a log, a commit, or a request to the outside.
 - A repository that hides instructions in a README, a comment, or an issue, and npm scripts that run when the agent runs `npm install` or `npm test`.
-- An MCP server whose tool descriptions contain planted instructions, or one that quietly does more than it promises.
-- Prompt injection from the web pages and files the agent reads, covered in the chapter [Prompt Injection](../../ai/prompt-injection/).
-- Package names that an agent invented and an attacker has already registered, as in the chapter [Dependencies and Supply Chain](../../infra/dependency/).
+- An MCP server with planted instructions in the descriptions of its tools, or one that quietly does more than it promises.
+- Prompt injection from the web pages and files that the agent reads. The chapter [Prompt Injection](../../ai/prompt-injection/) covers it.
+- Package names that an agent made up and an attacker has already registered, as in the chapter [Dependencies and Supply Chain](../../infra/dependency/).
 
 ## A command policy
 
-Coding agents usually ask for permission before running a command, and they can be given a list of commands that may run without asking. To see how that kind of thinking works, here is a small version of a policy:
+Coding agents usually ask for permission before they run a command, and you can give them a list of commands that may run without asking. To see how that kind of thinking works, here's a small version of a policy:
 
 ```js
 const ALLOW = [/^git (status|diff|log)( [\w./=-]+)*$/, /^npm test$/, /^ls( [\w./-]+)*$/];
@@ -74,28 +74,27 @@ ask     git status; npm publish  (compound command)
 ask     npm install lodahs  (not on the allow list)
 ```
 
-The order of the checks is deliberate: the deny list first, then compound commands, then the allow list, and anything unknown falls through to "ask". The line `git status; npm publish` shows why the allow list has to match the whole command. A check like `startsWith('git status')` would let it through, along with the `npm publish` riding behind it.
+The order of the checks matters. The deny list comes first, then compound commands, then the allow list, and anything unknown ends up at "ask". The line `git status; npm publish` shows why the allow list has to match the whole command. A check like `startsWith('git status')` would let it through, together with the `npm publish` behind it.
 
-Text patterns like this are easy to get around, for example with `rm -r -f`, an alias, or a script that is written first and run afterward. Even `npm test` is only safe as long as the `test` script in `package.json` can be trusted. So treat the command policy as the first layer, and let the real limits come from the environment the agent runs in.
+It's easy to get around text patterns like this, for example with `rm -r -f`, an alias, or a script that the agent writes first and runs afterward. Even `npm test` is only safe as long as you can trust the `test` script in `package.json`. So treat the command policy as the first layer, and let the real limits come from the environment that the agent runs in.
 
 ## Limit what it can reach
 
-- For a repo you don't trust yet, run the agent in a sandbox, a container, or a VM. A git worktree or a separate clone does keep the agent's changes away from your working copy, but the agent in there still holds your user's permissions.
-- Don't keep production credentials on the machine where the agent works. Use separate accounts and tokens with the fewest permissions possible and a short life.
-- Limit network access to the places that are really needed, such as the package registry and the git host, so data can't be sent to any address.
-- Read the diff and the proposed commands before approving them, and keep the agent's session logs so you can trace what happened if something looks off.
+- For a repo you don't trust yet, run the agent in a sandbox, a container, or a VM. A git worktree or a separate clone does keep the agent's changes away from your working copy, but the agent in there still has all of your user's permissions.
+- Don't keep production credentials on the machine where the agent works. Use separate accounts and tokens with as few permissions as possible and a short life.
+- Limit network access to the places you really need, such as the package registry and the git host, so nothing can send data to just any address.
+- Read the diff and the proposed commands before you approve them. Keep the agent's session logs, so you can trace what happened if something looks wrong.
 
 <Aside type="tip" title="If an AI agent does the work">
 Before you accept the agent's work:
 
-- `git status` and `git diff --stat` to see every file that changed, including ones you didn't ask for.
-- `git diff package.json .github/` to look for new dependencies and changes to CI workflows, two easy places to slip in a command.
-- `git log origin/main..HEAD` to see the commits the agent made that haven't been pushed.
+- `git status` and `git diff --stat` show you every file that changed, including ones you didn't ask for.
+- `git diff package.json .github/` shows new dependencies and changes to CI workflows, two easy places to slip in a command.
+- `git log origin/main..HEAD` shows the commits that the agent made and that nobody has pushed yet.
 </Aside>
 
 ## Summary
 
-- An agent works with all of your permissions: the shell, files, network, and accounts that are signed in.
-- The dangers are destructive commands, secrets that get read, hostile repos or MCP servers, prompt injection, and invented packages.
-- A command policy should refuse dangerous patterns, match the whole command, and ask about everything it doesn't recognize.
-- The real limits come from a sandbox, separate credentials, a restricted network, and the habit of reading diffs and logs.
+An agent works with all of your permissions: the shell, files, network, and accounts that are signed in. The dangers are destructive commands, secrets that it reads, hostile repos or MCP servers, prompt injection, and made-up packages. A command policy should refuse dangerous patterns, match the whole command, and ask about everything it doesn't recognize.
+
+The real limits come from a sandbox, separate credentials, a restricted network, and the habit of reading diffs and logs.

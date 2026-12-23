@@ -7,15 +7,15 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-A profile photo upload looks simple, but files from users are one of the most common ways in for an attack. A file that is treated as an image can hold a script, and a file name can be used to write somewhere it shouldn't.
+A package arrives with a label that says "books". A careful guard doesn't trust the label. They look inside. Do the same with uploads. A form for profile photos looks simple, but files from users are one of the most common ways in for an attack. A file that looks like an image can hold a script, and someone can use a file name to write to a place where it shouldn't go.
 
 ## Don't trust what the client sends
 
-The file name, the claimed type, and the extension are all sent by the client, and all of them can be forged. An attacker can upload `shell.php` with the type `image/png`. Every important check has to be done by the server based on the contents of the file, not on claims.
+The client sends the file name, the type, and the extension, and it can fake all three. An attacker can upload `shell.php` with the type `image/png`. So the server has to do every important check itself, based on what's inside the file and not on what the client says about it.
 
 ## Check the type from the contents
 
-Many formats have an identifying mark at the start of the file, called magic bytes. A PNG always starts with the same run of bytes, and so does a JPEG. The server checks the start of the file, not the extension.
+Many formats have a mark at the start of the file, called magic bytes. A PNG always starts with the same bytes, and so does a JPEG. The server checks the start of the file, not the extension.
 
 ```js
 const SIGNATURES = {
@@ -42,11 +42,11 @@ real file: png
 fake file named photo.png: null
 ```
 
-A script disguised as `photo.png` gets caught because its start isn't the PNG marker. This check isn't an absolute guarantee, but it filters out the easiest forgeries. For images, processing them again with an image library removes any hidden content inside.
+The script that pretends to be `photo.png` gets caught, because it doesn't start with the PNG mark. This check isn't an absolute guarantee, but it filters out the easiest fakes. For images, process them again with an image library, which removes any hidden content inside.
 
 ## Make your own name
 
-Don't use the client's name for storing. A name like `../../app/config.js` can write outside the target folder (path traversal). Create a random name on the server and keep the original name only as data.
+Don't store the file under the client's name. A name like `../../app/config.js` can write outside the target folder (path traversal). Create a random name on the server, and keep the original name only as data.
 
 ![The flow of receiving a file](../../../assets/diagrams/upload-flow.svg)
 
@@ -56,38 +56,37 @@ import path from 'node:path';
 
 const clientName = '../../etc/passwd.png';
 const storedName = `${randomUUID()}.png`;
-const target = path.join('/uploads', storedName);
+const target = path.posix.join('/uploads', storedName);
 
 console.log('name from client:', clientName);
-console.log('jalur tujuan aman:', target.startsWith('/uploads/') && !target.includes('..'));
+console.log('target path is safe:', target.startsWith('/uploads/') && !target.includes('..'));
 ```
 
 ```text
 name from client: ../../etc/passwd.png
-jalur tujuan aman: false
+target path is safe: true
 ```
 
-With a server-made name, the target path always stays inside the upload folder. The extension is decided by the type you detected, not by the client.
+If the server makes the name, the target path always stays inside the upload folder. The type you detected decides the extension, not the client.
 
 ## Limit size and count
 
-Without limits, one user can fill the disk or eat up memory with a huge file. Set a maximum size per file and a count per user, and reject early, before reading the whole contents.
+Without limits, one user can fill the disk or use up the memory with a huge file. Set a maximum size per file and a maximum number of files per user. Reject early, before you read the whole file.
 
 ## Store with care
 
-Store files outside the web root, or in separate object storage, so uploaded files aren't executed by the server. Serve them through a path that sets the correct `Content-Type` and the header `X-Content-Type-Options: nosniff`, and for files that shouldn't be opened in a browser, add `Content-Disposition: attachment`.
+Store files outside the web root, or in separate object storage, so the server never runs an uploaded file. Serve them through a path that sets the correct `Content-Type` and the header `X-Content-Type-Options: nosniff`. For files that shouldn't open in a browser, add `Content-Disposition: attachment`.
 
 ## Scan when needed
 
-For an application that accepts documents from the public, consider malware scanning before a file is shared with other users.
+If your application accepts documents from the public, think about scanning each file for malware before you share it with other users.
 
 <Aside type="tip" title="If an AI agent does the work">
-Check the upload code an agent wrote: is the type checked from the contents, is the name made by the server, is there a size limit, and is the storage location outside the web root? Reject any code that uses the client's `file.name` directly as the target path.
+Check the upload code that an agent wrote. Does it check the type from the contents? Does the server make the name? Is there a size limit? Is the storage location outside the web root? Reject any code that uses the client's `file.name` directly as the target path.
 </Aside>
 
 ## Summary
 
-- The name, type, and extension from the client can be forged, so don't trust them.
-- Check the type from the contents of the file, and process images again when possible.
-- Make the file name yourself on the server to prevent path traversal.
-- Limit the size, store outside the web root, and serve with the right headers.
+The client can fake the name, the type, and the extension, so don't trust them. Check the type from the contents of the file, and process images again when you can. Make the file name yourself on the server to prevent path traversal.
+
+Limit the size, store files outside the web root, and serve them with the right headers.

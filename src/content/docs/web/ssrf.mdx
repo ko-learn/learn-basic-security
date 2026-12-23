@@ -5,11 +5,11 @@ sidebar:
   order: 6
 ---
 
-A seller in the shop can paste a product URL from another site, then the server fetches that page to build a preview. Server-side request forgery (SSRF) takes advantage of the fact that the server can reach addresses the seller can't, for example an admin service that only listens on `127.0.0.1`.
+You can't enter the staff room, but you can ask an employee: "please go in and read me what's on the wall." If they do it, the locked door didn't help. Server-side request forgery (SSRF) uses your server as that employee. A seller in the shop can paste the URL of a product on another site, and the server fetches that page to build a preview. But the server can reach addresses that the seller can't, for example an admin service that only listens on `127.0.0.1`.
 
 ## The preview feature and internal services
 
-Two servers run together in this chapter. `admin-server.js` stands for an internal service with no login on port 4001, which feels safe because it can only be reached from the machine itself.
+In this chapter, two servers run together. `admin-server.js` plays the part of an internal service with no login on port 4001. It feels safe, because you can only reach it from the machine itself.
 
 ```js title="admin-server.js"
 import http from 'node:http';
@@ -25,7 +25,7 @@ http.createServer((req, res) => {
 internal admin at http://127.0.0.1:4001
 ```
 
-`preview-server.js` on port 4000 fetches any URL it is asked for and returns its first 200 characters.
+`preview-server.js` on port 4000 fetches any URL that you ask for and returns the first 200 characters.
 
 ```js title="preview-server.js"
 import http from 'node:http';
@@ -64,11 +64,11 @@ curl --get --data-urlencode 'url=http://127.0.0.1:4001/' http://127.0.0.1:4000/p
 preview (200): {"customers":["rani@example.test","budi@example.test"],"warehouseStock":128}
 ```
 
-In the lab, you could open port 4001 directly because everything is on your laptop. On a real server, a service like this is hidden behind a firewall or only listens on loopback, and the only way in is through the preview feature. In the cloud, the classic target is the metadata address `169.254.169.254`, which on many cloud providers serves instance information, sometimes including temporary credentials.
+In the lab, you could open port 4001 directly, because everything is on your laptop. On a real server, a service like this is behind a firewall or only listens on loopback, and the preview feature is the only way in. In the cloud, the classic target is the metadata address `169.254.169.254`. Many cloud providers serve information about the instance there, sometimes including temporary credentials.
 
 ## Why a text check fails
 
-The first reaction is usually to block the text `localhost` and `127.0.0.1` in the URL. A check like that is easy to get around, because one address can be written in many ways:
+Most people first try to block the text `localhost` and `127.0.0.1` in the URL. It's easy to get around a check like that, because you can write one address in many ways:
 
 ```js
 const looksSafe = (input) => !/localhost|127\.0\.0\.1/.test(input);
@@ -92,11 +92,11 @@ passed  http://2130706433:4001/  -> 127.0.0.1
 passed  http://[::1]:4001/       -> [::1]
 ```
 
-URL parsers, including the one `fetch` uses, turn `127.1` and the decimal number `2130706433` into `127.0.0.1`. The address `[::1]` points to loopback over IPv6, and even an ordinary domain name can have its DNS pointed at `127.0.0.1`. So what must be checked is the destination IP address, after the host name has been resolved.
+URL parsers, including the one in `fetch`, turn `127.1` and the decimal number `2130706433` into `127.0.0.1`. The address `[::1]` points to loopback over IPv6. Even an ordinary domain name can have its DNS pointed at `127.0.0.1`. So you have to check the IP address of the destination, after the host name has been resolved.
 
 ## The fix: check the resolved address
 
-The version below resolves the host name first, then rejects every address that falls in the loopback, private network, or link-local ranges (including the metadata address above), plus their IPv6 equivalents. `net.BlockList` also catches IPv4 addresses written in IPv6 form, like `::ffff:127.0.0.1`.
+The version below resolves the host name first. Then it rejects every address in the loopback, private network, or link-local ranges (including the metadata address above), plus the same kinds of ranges in IPv6. `net.BlockList` also catches IPv4 addresses that are written in IPv6 form, like `::ffff:127.0.0.1`.
 
 ```js title="preview-server.js"
 import http from 'node:http';
@@ -168,17 +168,20 @@ rejected: 127.0.0.1 is an internal address
 rejected: ::1 is an internal address
 ```
 
-The option `redirect: 'manual'` makes `fetch` stop at a 3xx response. Without it, `fetch` follows redirects automatically, and a site that passes the check can answer with a redirect to `http://127.0.0.1:4001/`. If redirects really do need to be followed, run `checkTarget` again for each new destination.
+With the option `redirect: 'manual'`, `fetch` stops at a 3xx response. Without it, `fetch` follows redirects automatically. A site that passes the check could then answer with a redirect to `http://127.0.0.1:4001/`. If you really do need to follow redirects, run `checkTarget` again for each new destination.
 
 ## Allowlists and isolation
 
-The check above still has a timing gap. `fetch` resolves the host name once more when it connects, and an attacker's DNS can give a different answer at that moment (DNS rebinding). A stronger defense is at the network level: run the fetcher on a machine or container that really can't reach the internal network, or send its requests through an outbound proxy that applies the same rules.
+The check above still has a gap in its timing. `fetch` resolves the host name once more when it connects, and at that moment the attacker's DNS can give a different answer (DNS rebinding). You get a stronger defense at the network level. Run the fetcher on a machine or container that really can't reach the internal network, or send its requests through an outbound proxy that applies the same rules.
 
-If the legitimate destinations can be listed, for example a webhook that may only be sent to a payment partner's domain, a domain allowlist is far stronger than all of the blocking above.
+Sometimes you can list the allowed destinations, for example when a webhook may only go to the domain of a payment partner. Then an allowlist of domains is far stronger than all of the blocking above.
 
 ## Summary
 
-- SSRF happens when the server fetches a URL chosen by the user, so the user can reach internal services or the cloud metadata address through your server.
-- Text-based blocking is easy to get around because one address has many forms, like `127.1`, `2130706433`, `[::1]`, or a domain pointed at loopback.
-- Resolve the host name, reject loopback, private, and link-local ranges, and don't follow redirects without checking again.
-- A destination allowlist and a fetcher isolated from the internal network give the strongest protection.
+SSRF happens when the server fetches a URL that the user chose. The user can then reach internal services or the cloud metadata address through your server. It's easy to get around a block that only looks at text, because one address has many forms, like `127.1`, `2130706433`, `[::1]`, or a domain that points at loopback. So resolve the host name, reject loopback, private, and link-local ranges, and don't follow redirects without checking again.
+
+You get the strongest protection from an allowlist of destinations and a fetcher that can't reach the internal network.
+
+---
+
+**Reviewer's Note:** The fixed server still has no time limit and reads the whole response before it cuts it to 200 characters. A slow or endless page could keep it busy or fill its memory. In a real application, add `signal: AbortSignal.timeout(5000)` to `fetch`, and stop reading after a fixed number of bytes.

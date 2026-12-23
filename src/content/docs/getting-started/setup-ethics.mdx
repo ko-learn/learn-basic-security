@@ -7,23 +7,23 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-After you read the chapter [SQL Injection](../../web/sql-injection/) later, it is natural to feel curious about typing a quote mark into the login form of your campus website or an office app. Hold off. Without permission, an attempt like that can end in legal trouble, however good your intentions are.
+A locksmith can open almost any door. They still don't open your neighbor's to practice. After you read the chapter [SQL Injection](../../web/sql-injection/), you may be curious and want to type a quote mark into the login form of your campus website or an app at the office. Hold off. Without permission, an attempt like that can end in legal trouble, however good your intentions are.
 
 ## Permission first, then testing
 
-The rule is simple: test only your own systems, or systems whose owner has given written permission. Good permission names its scope, meaning which applications or addresses may be tested, until when, and which techniques are forbidden, for example flooding the server with requests.
+The rule is simple: test only your own systems, or systems whose owner has given you written permission. Good permission names its scope. It says which applications or addresses you may test, until when, and which techniques are forbidden, for example flooding the server with requests.
 
-Most countries have criminal laws against unauthorized access to computer systems. In Indonesia, accessing someone else's computer or electronic system without the right to do so is a crime, first regulated in the ITE Law and now in the new Criminal Code as well, with penalties of prison or fines. Saying "I was only trying" or "no data was taken" won't necessarily save you.
+Most countries have criminal laws against unauthorized access to computer systems. In Indonesia, it's a crime to access someone else's computer or electronic system without the right to do so. The ITE Law was the first to regulate this, and now the new Criminal Code does too, with prison or fines as the penalty. Saying "I was only trying" or "no data was taken" won't necessarily save you.
 
 ## If you find a hole in someone else's system
 
-Sometimes a hole turns up without being looked for. For example, you change the number in the URL of your order and someone else's order appears. Stop right there. Don't repeat it, don't keep the data you saw, and don't try to find out how far the hole can be used. Write down the steps that made it appear, then report it privately to the owner. Many sites list a security contact at `/.well-known/security.txt`. Give them time to fix it before you tell the public. This habit is called responsible disclosure.
+Sometimes you find a hole without looking for one. For example, you change the number in the URL of your order, and you see someone else's order. Stop right there. Don't do it again, don't keep the data you saw, and don't try to find out how far the hole goes. Write down the steps that made it appear, then report it privately to the owner. Many sites list a security contact at `/.well-known/security.txt`. Give them time to fix it before you tell the public. This habit is called responsible disclosure.
 
-Companies that do want outsiders to test them usually run a bug bounty program, with a list of targets, rules, and rewards. Outside the written targets, you are back to unauthorized access.
+Some companies do want outsiders to test them. They usually run a bug bounty program, with a list of targets, rules, and rewards. If you test anything outside the written targets, it's unauthorized access again.
 
 ## Setting up the lab
 
-Every exercise on this site runs on your own computer. You need a practice folder, curl, and Node.js 22.13 or newer, because the SQL injection chapter uses the `node:sqlite` module, which can only be used without a flag from that version on. The examples use only Node's built-in modules, so there is nothing to install. The commands are written for Bash; on Windows, use WSL or Git Bash.
+Every exercise on this site runs on your own computer. You need a practice folder, curl, and Node.js 22.13 or newer. The SQL injection chapter uses the `node:sqlite` module, and you can only use that without a flag from this version on. The examples use only Node's built-in modules, so you don't have to install anything else. The commands are written for Bash. On Windows, use WSL or Git Bash.
 
 ```bash
 mkdir -p ~/security-lab
@@ -31,7 +31,7 @@ cd ~/security-lab
 node --version
 ```
 
-The versions on your computer may differ from the results below, as long as Node is at least 22.13.
+The version on your computer may be different from the result below. That's fine, as long as Node is at least 22.13.
 
 ```text
 v24.18.0
@@ -58,7 +58,7 @@ server.listen(4000, '127.0.0.1', () => {
 lab ready: { address: '127.0.0.1', family: 'IPv4', port: 4000 }
 ```
 
-Run it with `node server.js` and leave that terminal open, then send a request from a second terminal. The `-i` option makes curl show the response headers too.
+Run it with `node server.js` and leave that terminal open, then send a request from a second terminal. With the `-i` option, curl shows the response headers too.
 
 ```bash
 curl -i http://127.0.0.1:4000/hello
@@ -75,19 +75,18 @@ Content-Length: 45
 Hello from the lab. You requested GET /hello
 ```
 
-The second argument to `listen` makes the server accept connections only from the computer itself through the loopback address, and `address: '127.0.0.1'` in the ready line above proves it. Without that argument, Node listens on every network interface. A server that is deliberately made vulnerable in the later chapters would then be reachable by other devices on the same network, for example other visitors on a cafe's Wi-Fi. Stop the server with Ctrl+C before running the next chapter's server, because most of them use port 4000 too.
+Because of the second argument to `listen`, the server only accepts connections from the computer itself, through the loopback address. The `address: '127.0.0.1'` in the ready line above proves it. Without that argument, Node listens on every network interface. In later chapters we make some servers vulnerable on purpose. Other devices on the same network could then reach them, for example other visitors on the Wi-Fi of a cafe. Stop the server with Ctrl+C before you run the server from the next chapter, because most of them also use port 4000.
 
 <Aside type="caution">
-Don't run the vulnerable examples on a VPS or a server with a public IP, even briefly. Scanner bots sweep public IP addresses all the time.
+Don't run the vulnerable examples on a VPS or on a server with a public IP, not even for a moment. Bots scan public IP addresses all the time.
 </Aside>
 
 <Aside type="tip" title="If an AI agent does the work">
-When you ask an agent to build a practice server, check its `listen` line with `grep -n "listen(" server.js`. Agents often write `listen(3000)` with no host, which means the server listens on every interface. Also don't tell an agent to "test the security" of a site or IP address that isn't yours, because the requests go out from your connection and under your identity.
+When you ask an agent to build a practice server, check its `listen` line with `grep -n "listen(" server.js`. Agents often write `listen(3000)` with no host, which means that the server listens on every interface. Also, don't tell an agent to "test the security" of a site or IP address that isn't yours, because the requests go out from your connection and under your identity.
 </Aside>
 
 ## Summary
 
-- Test only your own systems, or systems with written permission whose scope is clear. In Indonesia, access without the right to it is a crime.
-- A hole found by accident is reported privately without digging further. A bug bounty only covers the written targets.
-- Your lab needs only a practice folder, curl, and Node.js 22.13 or newer.
-- A practice server is always bound to `127.0.0.1` and stopped with Ctrl+C after use.
+Test only your own systems, or systems where you have written permission with a clear scope. In Indonesia, it's a crime to access a system without the right to. If you find a hole by accident, report it privately and don't dig further. A bug bounty only covers the targets it lists.
+
+Your lab only needs a practice folder, curl, and Node.js 22.13 or newer. Always bind a practice server to `127.0.0.1`, and stop it with Ctrl+C when you're done.

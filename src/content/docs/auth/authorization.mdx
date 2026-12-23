@@ -7,15 +7,15 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Rani opens her order details at `/orders/1`, then on a whim changes the number to 2. If Budi's home address appears, the shop has a hole from the category that has been number one on the OWASP Top 10 since the 2021 edition: Broken Access Control.
+A hotel guest has a key card that opens the front door. That doesn't mean it should open every room. Rani opens her order details at `/orders/1`, then, just out of curiosity, changes the number to 2. If she sees Budi's home address, the shop has a hole. This category has been number one on the OWASP Top 10 since the 2021 edition: Broken Access Control.
 
 ## Two different questions
 
-Authentication answers "who are you?" through a password, a session, or a token. After that comes the authorization question: "what are you allowed to do?". Many applications get the first part right, then forget the second. The server makes sure the request comes from a logged-in user, but never asks whether the data requested belongs to that user.
+Authentication answers "who are you?" through a password, a session, or a token. After that comes the question of authorization: "what are you allowed to do?". Many applications get the first part right, then forget the second. The server makes sure that the request comes from a logged-in user, but it never asks whether the data belongs to that user.
 
 ## A server that trusts the number in the URL
 
-In this example shop, each user is recognized by a token in the `Authorization` header. The endpoint `/orders/:id` checks the token, then returns the requested order right away:
+In this example shop, the server recognizes each user by a token in the `Authorization` header. The endpoint `/orders/:id` checks the token, then returns the order right away:
 
 ```js title="server.js"
 import { createServer } from 'node:http';
@@ -68,11 +68,11 @@ curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0
 {"id":2,"owner":"budi","item":"Mouse x2","address":"12 Flamboyan St., Malang"} (200)
 ```
 
-Rani's token is valid, so the server thinks everything is fine, even though the second line holds Budi's address. This pattern has its own name, **IDOR** (Insecure Direct Object Reference): the server uses an id from the request to fetch an object without checking access rights. Sequential ids make it easier still, because the next guess is just one more.
+Rani's token is valid, so the server thinks that everything is fine, even though the second line holds Budi's address. This pattern has its own name, **IDOR** (Insecure Direct Object Reference). The server uses an id from the request to fetch an object, and doesn't check the access rights. If ids are sequential, it's even easier, because the next guess is just one more.
 
 ## Check the owner on every request
 
-The fix is a rule that answers "may this user see this order?" and is called on every request. The rule is written as a list of conditions that allow access. If no condition is met, the answer is automatically no. This principle is called deny by default.
+To fix it, write a rule that answers "may this user see this order?", and call it on every request. The rule is a list of conditions that allow access. If the user meets none of them, the answer is automatically no. This principle is called deny by default.
 
 ```js title="server.js"
 import { createServer } from 'node:http';
@@ -123,7 +123,7 @@ createServer((req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-The same requests are repeated with Rani's token and Budi's, plus one id that doesn't exist:
+We repeat the same requests with Rani's token and Budi's, plus one id that doesn't exist:
 
 ```bash
 for token in token-rani token-budi; do
@@ -138,11 +138,11 @@ curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0
 {"error":"order not found"} (404)
 ```
 
-Budi can still open his own order. When data comes from a database, the same check usually goes into the query, for example `WHERE id = ? AND owner = ?`, so other people's data is never read in the first place.
+Budi can still open his own order. When the data comes from a database, you usually put the same check into the query, for example `WHERE id = ? AND owner = ?`. Then the server never even reads other people's data.
 
 ## 404 or 403
 
-Rani gets a 404 for Budi's order, exactly the same as the answer for order number 99. If the server answered 403, Rani would learn that order number 2 exists, and by trying other numbers she could count how many orders the shop receives. For a page whose existence isn't a secret anyway, like an admin page, 403 is more honest and makes debugging easier:
+Rani gets a 404 for Budi's order, exactly the same as the answer for order number 99. If the server answered 403, she'd learn that order number 2 exists. By trying other numbers, she could count how many orders the shop receives. Some pages aren't a secret anyway, like an admin page. For those, 403 is more honest and makes debugging easier:
 
 ```bash
 curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-rani' http://127.0.0.1:4000/admin/orders
@@ -154,17 +154,16 @@ curl -w ' (%{http_code})\n' -H 'Authorization: Bearer token-sari' http://127.0.0
 [1,2] (200)
 ```
 
-Hiding the "Admin" button from Rani's menu only changes how things look. Rani can still call `/admin/orders` directly, like the curl above, so the decision about what is allowed has to be made on the server.
+If you hide the "Admin" button from Rani's menu, you only change how things look. Rani can still call `/admin/orders` directly, like the curl above. So the server has to decide what's allowed.
 
 <Aside type="tip" title="If an AI agent does the work">
-- For each new route in `git diff`, ask which users may call it, then make sure the answer is written as a check in the handler, not in a UI component.
-- Call the endpoint with another user's token, for example `curl -H 'Authorization: Bearer token-budi' http://127.0.0.1:4000/orders/1`. The result should be 404 or 403, not Rani's data.
-- Look for queries that fetch data using only the id in the URL, like `WHERE id = ?` with no owner condition.
+- For each new route in `git diff`, ask which users may call it. Then make sure that the handler checks this, and not just a UI component.
+- Call the endpoint with another user's token, for example `curl -H 'Authorization: Bearer token-budi' http://127.0.0.1:4000/orders/1`. You should get a 404 or 403, not Rani's data.
+- Look for queries that fetch data using only the id in the URL, like `WHERE id = ?` with no condition on the owner.
 </Aside>
 
 ## Summary
 
-- Authentication confirms who sent the request. Authorization decides what they may do, and both have to be checked on the server.
-- IDOR happens when the server fetches an object by an id from the request without checking its owner.
-- Write access rules as conditions that allow, call them on every request, and refuse everything that doesn't match.
-- Answer 404 when the existence of the data needs to stay hidden, and 403 for pages that are known to exist.
+Authentication confirms who sent the request. Authorization decides what they may do, and the server has to check both. IDOR happens when the server fetches an object by an id from the request and doesn't check who owns it.
+
+Write access rules as conditions that allow something, call them on every request, and refuse everything else. Answer 404 when nobody should know that the data exists, and 403 for pages that people know about anyway.

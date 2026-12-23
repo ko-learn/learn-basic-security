@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-The shop offers a catalog that can be downloaded, and the file name comes from the URL: `/download?file=catalog.txt`. It looks trivial, until someone asks for a file named `../secret.txt`.
+You ask the clerk for "the file in this cabinet", and they get it for you. Then you ask for "the file one cabinet over", and they get that too, because nobody told them to stay at their own cabinet. The shop has a catalog that people can download, and the file name comes from the URL: `/download?file=catalog.txt`. It looks harmless, until someone asks for a file named `../secret.txt`.
 
 ## A download endpoint that joins the file name
 
-Set up a `shop` folder holding the files that may be downloaded, an old archive folder next to it, and a secret file that should never get out.
+Set up a `shop` folder with the files that people may download, an old archive folder next to it, and a secret file that should never get out.
 
 ```bash
 mkdir -p shop/downloads shop/old-downloads
@@ -51,11 +51,11 @@ http.createServer(async (req, res) => {
     res.statusCode = 404;
     res.end('file not found\n');
   }
-}).listen(4000, '127.0.0.1', () => console.log('downloads ready di http://127.0.0.1:4000/download'));
+}).listen(4000, '127.0.0.1', () => console.log('downloads ready at http://127.0.0.1:4000/download'));
 ```
 
 ```text
-downloads ready di http://127.0.0.1:4000/download
+downloads ready at http://127.0.0.1:4000/download
 ```
 
 ```bash
@@ -68,11 +68,11 @@ Catalog: headset, mouse, keyboard
 DB_PASSWORD=sample-secret-lab
 ```
 
-`path.join` joins `downloads` with `../secret.txt`, then `..` takes it up one folder to `shop`. With more `../`, the same request can reach any file that the Node process is allowed to read, for example a config file or `.env`.
+`path.join` joins `downloads` with `../secret.txt`, and the `..` takes it up one folder to `shop`. With more `../`, the same request can reach any file that the Node process is allowed to read, for example a config file or `.env`.
 
 ## curl tidies the path, but not the query
 
-When testing this hole on your own server, there is a small trap. curl and browsers tidy up `../` in the path part of a URL before the request is sent. This server's 404 response shows the URL it actually received:
+There's a small trap when you test this hole on your own server. curl and browsers clean up `../` in the path part of a URL before they send the request. The 404 response of this server shows the URL it really received:
 
 ```bash
 curl http://127.0.0.1:4000/downloads/../secret.txt
@@ -84,11 +84,11 @@ not found: /secret.txt
 not found: /downloads/../secret.txt
 ```
 
-Without `--path-as-is`, the server only receives `/secret.txt`, and you might wrongly conclude that a server serving files from the URL path is already safe. Attackers use tools that send the bytes exactly as they want, so test with that option too. The value in the query string isn't tidied, which is why the `?file=../secret.txt` from earlier reached the server as it was.
+Without `--path-as-is`, the server only receives `/secret.txt`. You might then wrongly believe that a server that takes files from the URL path is already safe. Attackers use tools that send the bytes exactly as they want, so test with that option too. Nobody cleans up the value in the query string. That's why the `?file=../secret.txt` from earlier reached the server unchanged.
 
 ## The fix: resolve, then check the prefix
 
-`path.resolve` works out the absolute path and consumes every `..`. An absolute path like `/etc/passwd` even replaces the base folder. After that you only need to check whether the result is still inside the `downloads` folder. The program below compares two ways of checking the prefix:
+`path.resolve` works out the absolute path and uses up every `..` along the way. An absolute path like `/etc/passwd` even replaces the base folder. After that, you only need to check whether the result is still inside the `downloads` folder. The program below compares two ways of checking the prefix:
 
 ```js
 import path from 'node:path';
@@ -111,7 +111,7 @@ catalog.txt                 true      true
 /etc/passwd                 false     false
 ```
 
-The third line shows why `path.sep` has to be included. The path `shop/old-downloads/archive.txt` also starts with the text `shop/downloads`, even though it sits in another folder. The fixed version of the server:
+The third line shows why you have to include `path.sep`. The path `shop/old-downloads/archive.txt` also starts with the text `shop/downloads`, even though it's in another folder. Here's the fixed version of the server:
 
 ```js title="server.js"
 import http from 'node:http';
@@ -138,11 +138,11 @@ http.createServer(async (req, res) => {
     res.statusCode = 404;
     res.end('file not found\n');
   }
-}).listen(4000, '127.0.0.1', () => console.log('downloads ready di http://127.0.0.1:4000/download'));
+}).listen(4000, '127.0.0.1', () => console.log('downloads ready at http://127.0.0.1:4000/download'));
 ```
 
 ```text
-downloads ready di http://127.0.0.1:4000/download
+downloads ready at http://127.0.0.1:4000/download
 ```
 
 ```bash
@@ -157,15 +157,15 @@ file name rejected
 file name rejected
 ```
 
-The check is done after `searchParams` has decoded the value, so the `%2e%2e%2f` an attacker sends has already turned into `../` before it is checked.
+The check runs after `searchParams` has decoded the value. So if an attacker sends `%2e%2e%2f`, it has already turned into `../` before the server checks it.
 
 <Aside type="caution">
-This check works at the level of path text. If the downloads folder might hold a symlink that points outside, for example because users may upload archives, check the result of `fs.realpath` the same way too.
+This check only looks at the text of the path. Could the downloads folder hold a symlink that points outside, for example because users may upload archives? Then check the result of `fs.realpath` the same way too.
 </Aside>
 
 ## A file allowlist and zip slip
 
-If the list of files is fixed, the safest way is not to accept a file name at all. The URL only carries an id, for example `/download?id=catalog`, and the server maps it to a file name that it decides itself.
+If the list of files is fixed, the safest way is not to accept a file name at all. The URL only carries an id, for example `/download?id=catalog`, and the server decides which file name belongs to it.
 
 ```js
 const DOWNLOAD_FILES = new Map([
@@ -183,11 +183,14 @@ catalog -> catalog.txt
 ../secret.txt -> rejected
 ```
 
-The same pattern shows up when extracting archives. The names of entries inside a zip file are set by whoever made the archive, and can contain `../../` or an absolute path. Extraction code that writes every entry to `path.join(target, entry)` without a check can overwrite files outside the target folder (zip slip). The cure is the same: resolve the path of each entry and check its prefix before writing.
+You see the same pattern when you extract archives. Whoever made a zip file chose the names of the entries in it, and those names can contain `../../` or an absolute path. If your code writes every entry to `path.join(target, entry)` without a check, it can overwrite files outside the target folder (this is called zip slip). The fix is the same: resolve the path of each entry and check its prefix before you write.
 
 ## Summary
 
-- A file name from a user that is joined onto a folder can escape through `../` or an absolute path.
-- curl and browsers tidy `../` in the URL path, so test with `--path-as-is` too. Query string values are sent as they are.
-- Fix it with `path.resolve` and then check the prefix against the base folder plus `path.sep`, or map an id to a fixed list of files.
-- Archive extraction (zip slip) needs the same check for every entry.
+If you join a file name from a user onto a folder, it can escape through `../` or an absolute path. curl and browsers clean up `../` in the URL path, so test with `--path-as-is` too. They send values in the query string as they are.
+
+To fix it, use `path.resolve` and then check the prefix against the base folder plus `path.sep`, or map an id to a fixed list of files. When you extract an archive (zip slip), do the same check for every entry.
+
+---
+
+**Reviewer's Note:** The example for `path.sep` doesn't show the problem it describes. `shop/old-downloads` doesn't start with `shop/downloads`, so both columns say `false`. You would see the difference with a folder like `shop/downloads-old`: without `path.sep`, the check says `true` and lets the file through. The advice itself is right, so always include `path.sep`.

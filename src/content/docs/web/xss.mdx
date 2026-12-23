@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-The shop's search page shows back the word you typed, for example "Search results for: headset". If that word is pasted into HTML as it is, anyone can slip in a `<script>` tag through cross-site scripting (XSS), and the browser runs it as part of the shop's page.
+Imagine a shop with a loudspeaker that reads out every note a visitor hands in. One visitor writes: "Attention, all doors are now open." The other visitors believe it, because it comes from the shop's own loudspeaker. Cross-site scripting (XSS) works like that. The search page of the shop shows back the word you typed, for example "Search results for: headset". If the server pastes that word into the HTML as it is, anyone can slip in a `<script>` tag, and the browser runs it as part of the shop's page.
 
 ## A search that reflects input
 
@@ -26,7 +26,7 @@ http.createServer((req, res) => {
 shop ready at http://127.0.0.1:4000
 ```
 
-The option `--get --data-urlencode` makes curl encode special characters and put them in the query string.
+With the option `--get --data-urlencode`, curl encodes special characters and puts them in the query string.
 
 ```bash
 curl 'http://127.0.0.1:4000/search?q=headset'
@@ -38,13 +38,13 @@ curl --get --data-urlencode "q=<script>alert('hello')</script>" http://127.0.0.1
 <p>Search results for: <script>alert('hello')</script></p>
 ```
 
-The `<script>` tag reaches the HTML intact. If the second URL is opened in a browser, the script runs in the shop's origin with the same access as the shop's own JavaScript: it can read the page, send requests on the user's behalf, or read cookies that don't have `HttpOnly`. The attacker only needs to get the victim to click a link containing the payload, for example through a chat.
+The `<script>` tag reaches the HTML unchanged. If someone opens the second URL in a browser, the script runs in the shop's origin with the same access as the shop's own JavaScript. It can read the page, send requests on the user's behalf, or read cookies that don't have `HttpOnly`. The attacker only needs to get the victim to click a link with the payload in it, for example in a chat.
 
-This kind is called reflected XSS, because the input is reflected straight back in the response. Stored XSS is more dangerous: the payload is saved in the database, for example in a product review, and then shown to every visitor, including the admin. There is also DOM-based XSS, when JavaScript on the page itself puts data from the URL, like `location.hash`, into `innerHTML` without going through the server.
+This kind is called reflected XSS, because the input comes straight back in the response. Stored XSS is more dangerous. The payload is saved in the database, for example in a product review, and then shown to every visitor, including the admin. There's also DOM-based XSS. There, JavaScript on the page itself puts data from the URL, like `location.hash`, into `innerHTML`, without going through the server.
 
 ## Escape before it goes into HTML
 
-Every piece of data that goes into HTML has to be escaped, so special characters turn into entities and show up as ordinary text. Five characters are replaced, and `&` must come first. If it comes later, the `&` inside the `&lt;` produced by an earlier replacement gets replaced again.
+You have to escape every piece of data that goes into HTML. Special characters then turn into entities and show up as ordinary text. The function replaces five characters, and `&` must come first. If it came later, the `&` inside the `&lt;` from an earlier replacement would be replaced again.
 
 ```js title="server.js"
 import http from 'node:http';
@@ -87,11 +87,11 @@ Content-Length: 79
 <p>Search results for: &lt;script&gt;alert(&#39;hello&#39;)&lt;/script&gt;</p>
 ```
 
-The browser now shows the payload as text without running it. The `Content-Security-Policy` header is the second layer. With `default-src 'self'`, the browser only loads scripts from the shop's own origin and refuses inline scripts, so even a `<script>` that slips past escaping doesn't run. CSP still doesn't replace escaping, because a loose policy, for example one that includes `'unsafe-inline'`, holds back almost nothing. This header is covered again together with the other security headers in the chapter [HTTPS and Security Headers](../../infra/https-headers/).
+The browser now shows the payload as text and doesn't run it. The `Content-Security-Policy` header is the second layer. With `default-src 'self'`, the browser only loads scripts from the shop's own origin and refuses inline scripts. So even if a `<script>` slips past the escaping, it doesn't run. You still need escaping, though. A loose policy, for example one that includes `'unsafe-inline'`, stops almost nothing. The chapter [HTTPS and Security Headers](../../infra/https-headers/) covers this header again, together with the other security headers.
 
 ## The context decides how to escape
 
-The `escapeHtml` function suits text between tags and attribute values wrapped in quotes. In other contexts the rules differ. For example, a product page shows a link to the seller's site, and the address is filled in by the seller:
+The `escapeHtml` function is right for text between tags, and for attribute values in quotes. In other places, the rules are different. For example, a product page shows a link to the seller's site, and the seller fills in the address:
 
 ```js
 function escapeHtml(text) {
@@ -131,21 +131,20 @@ plain https URL: https://example.test/shop
 <script>const data = {"search":"\u003c/script>\u003cscript>alert(1)\u003c/script>"};</script>
 ```
 
-The first line shows that `javascript:alert(1)` contains not a single character that gets escaped. The value goes into the `href` attribute intact, and the link runs JavaScript when clicked. The `safeUrl` function checks the scheme with `new URL()` and only allows `http:` and `https:`. Inside a `<script>` tag, `JSON.stringify` isn't enough, because the browser closes the script element as soon as it meets `</script>`, even in the middle of a string. Replacing `<` with `<` shuts that road, and JavaScript still reads it as the character `<`. Attribute values should also always be wrapped in quotes, because without quotes a single space is enough to start a new attribute.
+The first line shows that `javascript:alert(1)` doesn't have a single character that gets escaped. The value goes into the `href` attribute unchanged, and the link runs JavaScript when someone clicks it. The `safeUrl` function checks the scheme with `new URL()` and only allows `http:` and `https:`. Inside a `<script>` tag, `JSON.stringify` isn't enough, because the browser closes the script element as soon as it sees `</script>`, even in the middle of a string. If you replace `<` with `\u003c`, that no longer works, and JavaScript still reads it as the character `<`. Always wrap attribute values in quotes too. Without quotes, a single space is enough to start a new attribute.
 
 ## HttpOnly and frameworks
 
-A session cookie with the `HttpOnly` flag can't be read through `document.cookie`, so a script from an XSS can't simply steal it. The impact is only reduced, because that script can still send requests from the victim's page, and the browser still attaches the cookie.
+JavaScript can't read a session cookie with the `HttpOnly` flag through `document.cookie`, so a script from an XSS can't simply steal it. This only reduces the damage. The script can still send requests from the victim's page, and the browser still attaches the cookie.
 
-React, Vue, and modern template engines escape values automatically, so `{name}` in JSX or `{{ name }}` in a Vue template is safe for text. That protection disappears when you take the shortcuts for raw HTML: `innerHTML` in the DOM, `dangerouslySetInnerHTML` in React, or `v-html` in Vue. If HTML from users really does have to be displayed, for example a product description with bold text, filter it first with a maintained sanitizer like DOMPurify, not with a regex you wrote yourself.
+React, Vue, and modern template engines escape values automatically, so `{name}` in JSX or `{{ name }}` in a Vue template is safe for text. You lose that protection when you take the shortcuts for raw HTML: `innerHTML` in the DOM, `dangerouslySetInnerHTML` in React, or `v-html` in Vue. Sometimes you really do have to show HTML from users, for example a product description with bold text. Then filter it first with a sanitizer that people still maintain, like DOMPurify, and not with a regex you wrote yourself.
 
 <Aside type="tip" title="If an AI agent does the work">
-After an agent changes the frontend, run `git diff | grep -nE "innerHTML|dangerouslySetInnerHTML|v-html"`. Every line that turns up needs a clear reason and data that has been filtered. Also fill every new input box with `<b>test</b>`: if the result shows up bold, that input goes into HTML without being escaped.
+After an agent changes the frontend, run `git diff | grep -nE "innerHTML|dangerouslySetInnerHTML|v-html"`. Every line you find needs a clear reason and data that has been filtered. Also type `<b>test</b>` into every new input box. If the result shows up in bold, that input goes into the HTML without being escaped.
 </Aside>
 
 ## Summary
 
-- XSS happens when input goes into HTML without being escaped, so the browser runs it as a script in your origin. It can be reflected, stored, or DOM-based.
-- Escape `& < > " '` for text and quoted attributes, check the URL scheme, and use `JSON.stringify` plus `<` inside `<script>`.
-- A CSP without `'unsafe-inline'` and `HttpOnly` cookies reduce the impact if something slips through.
-- Frameworks escape automatically, except through `innerHTML`, `dangerouslySetInnerHTML`, or `v-html`.
+XSS happens when input goes into HTML without being escaped, so the browser runs it as a script in your origin. It can be reflected, stored, or DOM-based. Escape `& < > " '` for text and quoted attributes, check the scheme of URLs, and inside `<script>` use `JSON.stringify` and replace `<` with `\u003c`.
+
+A CSP without `'unsafe-inline'` and `HttpOnly` cookies reduce the damage if something slips through. Frameworks escape automatically, except when you use `innerHTML`, `dangerouslySetInnerHTML`, or `v-html`.
